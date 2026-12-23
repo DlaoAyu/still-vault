@@ -192,3 +192,7 @@ cp "$ROOT/assets/icon-preview.png" "$SHOTS/18-app-icon-sizes.png" 2>/dev/null
 stop_xvfb
 echo "== 截图清单 =="
 ls -1 "$SHOTS"
+
+# 尺寸核对：9 张矩阵图逐一比对期望物理像素，结果写入 regression/gui-shots.log（D-01）
+echo "== 尺寸核对 =="
+"$ROOT/scripts/verify-shot-sizes.sh" "$SHOTS" "$EVID/regression/gui-shots.log"

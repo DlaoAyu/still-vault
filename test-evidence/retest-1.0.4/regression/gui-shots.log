@@ -1,0 +1,46 @@
+== 矩阵截图尺寸核对（identify） ==
+逻辑窗口   缩放   期望物理尺寸   实际尺寸       结果
+960x640     100%   960x640        960x640        PASS
+960x640     150%   1440x960       1440x960       PASS
+960x640     200%   1920x1280      1920x1280      PASS
+1280x800    100%   1280x800       1280x800       PASS
+1280x800    150%   1920x1200      1920x1200      PASS
+1280x800    200%   2560x1600      2560x1600      PASS
+1440x900    100%   1440x900       1440x900       PASS
+1440x900    150%   2160x1350      2160x1350      PASS
+1440x900    200%   2880x1800      2880x1800      PASS
+矩阵结果：9 / 9 PASS
+
+== 全部截图尺寸（identify） ==
+01-workspace-data.png                1280x800
+02-service-name-detail.png           1280x800
+03-account-form-service-name.png     1280x800
+04-empty-environment-group.png       1280x800
+05-account-context-menu.png          1280x800
+06-toast-address-copied.png          1280x800
+07-dialog-new-system.png             1280x800
+08-settings-lock.png                 1280x800
+09-settings-window-tray.png          1280x800
+10-backup.png                        1280x800
+11-import.png                        1280x800
+12-about.png                         1280x800
+13-lock-mask.png                     1280x800
+14-init-wizard.png                   1280x800
+15-unlock.png                        1280x800
+16-recovery.png                      1280x800
+17-app-icon-titlebar.png             420x48
+18-app-icon-sizes.png                1792x256
+19-account-env-selector.png          1280x800
+20-account-env-dropdown.png          1280x800
+21-account-env-switched.png          1280x800
+workspace-1280x800-100.png           1280x800
+workspace-1280x800-150.png           1920x1200
+workspace-1280x800-200.png           2560x1600
+workspace-1440x900-100.png           1440x900
+workspace-1440x900-150.png           2160x1350
+workspace-1440x900-200.png           2880x1800
+workspace-960x640-100.png            960x640
+workspace-960x640-150.png            1440x960
+workspace-960x640-200.png            1920x1280
+截图合计：30 张
+结论：PASS（矩阵 9/9 与期望一致）
