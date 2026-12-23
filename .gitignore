@@ -1,0 +1,16 @@
+/target
+/dist
+**/*.rs.bk
+# 库文件与备份绝不入库（含真实凭据）
+*.svvault
+*.svbak
+*.svvault.bak*
+*.svvault.throttle
+*.svvault.lock
+*.corrupt-*
+# 本地配置与签名材料
+config.json
+sign/
+*.pem
+*.pfx
+.wine-sv/

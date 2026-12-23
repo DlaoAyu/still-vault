@@ -1,0 +1,31 @@
+[package]
+name = "stillvault-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "静匣 StillVault 核心：加密容器、库模型、原子存储、备份、导入与搜索"
+
+[dependencies]
+aes-gcm = "0.10"
+argon2 = "0.5"
+base64 = "0.22"
+encoding_rs = "0.8"
+fs2 = "0.4"
+getrandom = "0.2"
+hkdf = "0.12"
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+zeroize = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+] }
+
+[dev-dependencies]
+tempfile = "3"
