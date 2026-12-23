@@ -253,7 +253,15 @@ fn system_row(ui: &mut egui::Ui, s: &System, selected: bool, action: &mut Option
     let start = ui.cursor().min;
     let rect = Rect::from_min_size(start, Vec2::new(width, 51.0));
     let _ = ui.allocate_exact_size(rect.size(), Sense::hover());
-    let resp = ui.interact(rect, ui.id().with(("sys", s.id)), Sense::click());
+    let resp = ui.interact(
+        rect,
+        ui.id().with(("sys", s.id)),
+        // 行本身不参与键盘焦点：否则点击行会让 Ctrl+C 被判定为“正在输入”而失效。
+        Sense {
+            focusable: false,
+            ..Sense::click()
+        },
+    );
     let hovered = resp.hovered();
     let bg = if selected {
         Color32::from_rgb(0xEA, 0xF2, 0xF0)
@@ -466,7 +474,7 @@ fn env_group(
     ui.allocate_ui_at_rect(table_header.shrink2(Vec2::new(16.0, 0.0)), |ui| {
         ui.horizontal_centered(|ui| {
             ui.add_sized(
-                Vec2::new((ui.available_width() - 300.0).max(60.0), 26.0),
+                Vec2::new((ui.available_width() - 340.0).max(60.0), 26.0),
                 egui::Label::new(RichText::new("账号").size(10.0).strong().color(TEXT_3)),
             );
             if !hide_url {
@@ -480,7 +488,7 @@ fn env_group(
                 egui::Label::new(RichText::new("更新").size(10.0).strong().color(TEXT_3)),
             );
             ui.add_sized(
-                Vec2::new(86.0, 26.0),
+                Vec2::new(140.0, 26.0),
                 egui::Label::new(RichText::new("操作").size(10.0).strong().color(TEXT_3)),
             );
         });
@@ -527,7 +535,15 @@ fn account_row(
     let width = ui.available_width();
     let rect = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 52.0));
     let _ = ui.allocate_exact_size(rect.size(), Sense::hover());
-    let resp = ui.interact(rect, ui.id().with(("acc", a.id, index)), Sense::click());
+    let resp = ui.interact(
+        rect,
+        ui.id().with(("acc", a.id, index)),
+        // 行本身不参与键盘焦点，保证点击后 Ctrl+C 仍能复制密码。
+        Sense {
+            focusable: false,
+            ..Sense::click()
+        },
+    );
     let selected = app.selection.account == Some(a.id);
     let bg = if selected {
         Color32::from_rgb(0xED, 0xF4, 0xF2)
@@ -553,7 +569,8 @@ fn account_row(
     let inner = rect.shrink2(Vec2::new(16.0, 6.0));
     ui.allocate_ui_at_rect(inner, |ui| {
         ui.horizontal_centered(|ui| {
-            let target_w = (ui.available_width() - if hide_url { 160.0 } else { 300.0 }).max(80.0);
+            let target_w =
+                (ui.available_width() - if hide_url { 200.0 } else { 340.0 }).max(80.0);
             ui.allocate_ui_with_layout(
                 Vec2::new(target_w, 40.0),
                 Layout::top_down(Align::Min),
@@ -603,6 +620,9 @@ fn account_row(
                 }
                 if widgets::icon_button(ui, Icon::Edit, "编辑账号", true).activated {
                     row_action = Some(WsAction::EditAccount(a.id));
+                }
+                if widgets::icon_button(ui, Icon::Trash, "删除账号", true).activated {
+                    row_action = Some(WsAction::DeleteAccount(a.id));
                 }
             });
             let _ = env;

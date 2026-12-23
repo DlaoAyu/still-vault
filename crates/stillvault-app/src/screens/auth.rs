@@ -224,6 +224,12 @@ pub fn render_init(app: &mut App, ctx: &egui::Context) {
                         !app.init.show_pw,
                         false,
                     );
+                    // 输入修正后立即清除「两次不一致」提示（B-04），无需再点一次下一步。
+                    refresh_confirm_error(
+                        &app.init.password,
+                        &app.init.confirm,
+                        &mut app.init.error,
+                    );
                     ui.add_space(14.0);
                     widgets::notice(
                         ui,
@@ -345,13 +351,23 @@ fn validate_step1(app: &mut App) {
     app.init.step = 2;
 }
 
+/// 两次输入不一致的提示文案（B-04 回归点）。
+pub const MISMATCH_ERROR: &str = "两次输入的主密码不一致，请重新输入。";
+
+/// 当主密码与确认框已一致（或确认框被清空）时，移除残留的「不一致」提示。
+pub fn refresh_confirm_error(password: &str, confirm: &str, error: &mut String) {
+    if error == MISMATCH_ERROR && (confirm.is_empty() || password == confirm) {
+        error.clear();
+    }
+}
+
 fn validate_step2(app: &mut App) {
     if let Some(err) = master_password_error(&app.init.password) {
         app.init.error = err;
         return;
     }
     if app.init.password != app.init.confirm {
-        app.init.error = "两次输入的主密码不一致，请重新输入。".into();
+        app.init.error = MISMATCH_ERROR.into();
         return;
     }
     app.init.error.clear();
@@ -1061,4 +1077,37 @@ fn strength_bar(ui: &mut egui::Ui, score: u8) {
             .size(10.0)
             .color(TEXT_3),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mismatch_error_clears_after_confirm_fixed() {
+        let mut err = MISMATCH_ERROR.to_string();
+        refresh_confirm_error("StillVault-Demo-2026!", "StillVault-Demo-2026!", &mut err);
+        assert!(err.is_empty(), "确认框改正确后错误提示必须消失");
+    }
+
+    #[test]
+    fn mismatch_error_clears_when_confirm_emptied() {
+        let mut err = MISMATCH_ERROR.to_string();
+        refresh_confirm_error("StillVault-Demo-2026!", "", &mut err);
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn mismatch_error_stays_while_still_different() {
+        let mut err = MISMATCH_ERROR.to_string();
+        refresh_confirm_error("StillVault-Demo-2026!", "StillVault-Demo-2026", &mut err);
+        assert_eq!(err, MISMATCH_ERROR);
+    }
+
+    #[test]
+    fn refresh_does_not_touch_unrelated_errors() {
+        let mut err = "密码库名称必须为 1–64 个字符".to_string();
+        refresh_confirm_error("a", "a", &mut err);
+        assert_eq!(err, "密码库名称必须为 1–64 个字符");
+    }
 }

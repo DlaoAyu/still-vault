@@ -97,6 +97,7 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                             let id = edit.unwrap_or_else(Uuid::new_v4);
                             let now = now_unix();
                             let mut dup = false;
+                            let is_new = edit.is_none();
                             if let Some(u) = app.unlocked.as_mut() {
                                 if let Some(existing) = u.vault.find_system_mut(id) {
                                     existing.name = trimmed.to_string();
@@ -117,6 +118,11 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 }
                                 dup = u.vault.duplicate_system_name(trimmed, Some(id));
                                 app.selection.system = Some(id);
+                            }
+                            if is_new {
+                                // 新建系统后重置选择，避免详情面板残留上一系统的账号。
+                                app.selection.reset_for_new_system(id);
+                                app.clear_reveal();
                             }
                             if app.save_vault("保存系统") {
                                 app.add_toast(

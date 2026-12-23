@@ -93,6 +93,37 @@ pub struct Selection {
     pub system_query: String,
 }
 
+impl Selection {
+    /// 新建系统后重置到该系统：清掉上一系统的环境/账号，避免详情面板残留旧账号（B-05）。
+    pub fn reset_for_new_system(&mut self, id: Uuid) {
+        self.system = Some(id);
+        self.env = None;
+        self.account = None;
+    }
+}
+
+/// Ctrl+C / Ctrl+Shift+C 的复制目标（B-03 回归点）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyShortcut {
+    None,
+    Password,
+    Username,
+}
+
+/// 复制快捷键判定：正在输入文本时不抢占复制语义；否则按 Ctrl+Shift+C 复制用户名、Ctrl+C 复制密码。
+pub fn copy_shortcut(ctrl_c: bool, ctrl_shift_c: bool, typing: bool) -> CopyShortcut {
+    if typing {
+        return CopyShortcut::None;
+    }
+    if ctrl_shift_c {
+        CopyShortcut::Username
+    } else if ctrl_c {
+        CopyShortcut::Password
+    } else {
+        CopyShortcut::None
+    }
+}
+
 pub struct InitState {
     pub step: u8,
     pub path: String,
@@ -413,6 +444,7 @@ pub struct App {
     pub startup_at: Instant,
     pub first_frame_ms: Option<u128>,
     pub smoke: bool,
+    pub smoke_dir: Option<std::path::PathBuf>,
     pub hold_secs: Option<u64>,
     pub frame_count: u64,
     pub fatal: Option<String>,
@@ -516,6 +548,7 @@ impl App {
             startup_at: Instant::now(),
             first_frame_ms: None,
             smoke: args.smoke,
+            smoke_dir: None,
             hold_secs: args.hold_secs,
             frame_count: 0,
             fatal: None,
@@ -546,6 +579,7 @@ impl App {
             stamp
         ));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        self.smoke_dir = Some(dir.clone());
         let path = dir.join("vault.svvault");
         let kdf = stillvault_core::crypto::KdfParams::new(
             8 * 1024,
@@ -1252,17 +1286,22 @@ impl App {
         if self.modal_open() || self.unlocked.is_none() {
             return;
         }
-        let (ctrl_l, ctrl_f, ctrl_n, ctrl_g, ctrl_shift_c, ctrl_c, esc) = ctx.input(|i| {
+        // Ctrl+C 会被 egui/winit 转成 Event::Copy 而不是普通按键事件，必须单独识别。
+        let (ctrl_l, ctrl_f, ctrl_n, ctrl_g, copy_cmd, shift, esc) = ctx.input(|i| {
             (
                 i.modifiers.ctrl && i.key_pressed(Key::L),
                 i.modifiers.ctrl && i.key_pressed(Key::F),
                 i.modifiers.ctrl && i.key_pressed(Key::N),
                 i.modifiers.ctrl && i.key_pressed(Key::G),
-                i.modifiers.ctrl && i.modifiers.shift && i.key_pressed(Key::C),
-                i.modifiers.ctrl && !i.modifiers.shift && i.key_pressed(Key::C),
+                i.events
+                    .iter()
+                    .any(|e| matches!(e, egui::Event::Copy)),
+                i.modifiers.shift,
                 i.key_pressed(Key::Escape),
             )
         });
+        let ctrl_c = copy_cmd && !shift;
+        let ctrl_shift_c = copy_cmd && shift;
         if ctrl_l {
             self.lock_now(LockReason::Manual);
             return;
@@ -1283,17 +1322,23 @@ impl App {
             self.screen = Screen::Workspace;
             return;
         }
+        // 复制快捷键只在工作区生效，避免在设置/备份/改密页误复制上次选中账号的密码。
+        if self.screen != Screen::Workspace {
+            return;
+        }
         let typing = ctx.wants_keyboard_input();
-        if !typing {
-            if ctrl_shift_c {
+        match copy_shortcut(ctrl_c, ctrl_shift_c, typing) {
+            CopyShortcut::Username => {
                 if let Some(id) = self.selection.account {
                     self.copy_username(id);
                 }
-            } else if ctrl_c {
+            }
+            CopyShortcut::Password => {
                 if let Some(id) = self.selection.account {
                     self.copy_password(id);
                 }
             }
+            CopyShortcut::None => {}
         }
     }
 
@@ -1684,6 +1729,13 @@ impl eframe::App for App {
         self.clear_reveal();
         wipe(&mut self.unlock.password);
         wipe(&mut self.init.password);
+        if self.smoke {
+            // 冒烟库只存在于临时目录：退出时删除，且绝不写入真实配置。
+            if let Some(dir) = self.smoke_dir.take() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+            return;
+        }
         if let Some(state) = &self.window_state {
             self.cfg.window = Some(state.clone());
         }
@@ -1718,6 +1770,49 @@ pub fn short_hash(bytes: &[u8]) -> String {
 #[allow(dead_code)]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     platform::hex_lower(&Sha256::digest(bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ctrl_c_copies_password_when_not_typing() {
+        assert_eq!(
+            copy_shortcut(true, false, false),
+            CopyShortcut::Password,
+            "Ctrl+C 应复制密码"
+        );
+        assert_eq!(
+            copy_shortcut(false, true, false),
+            CopyShortcut::Username,
+            "Ctrl+Shift+C 应复制用户名"
+        );
+        assert_eq!(copy_shortcut(false, false, false), CopyShortcut::None);
+    }
+
+    #[test]
+    fn ctrl_c_does_not_hijack_text_editing() {
+        assert_eq!(
+            copy_shortcut(true, false, true),
+            CopyShortcut::None,
+            "聚焦输入框时 Ctrl+C 必须交给文本编辑"
+        );
+        assert_eq!(copy_shortcut(false, true, true), CopyShortcut::None);
+    }
+
+    #[test]
+    fn new_system_selection_drops_previous_account() {
+        let mut sel = Selection::default();
+        sel.system = Some(Uuid::new_v4());
+        sel.env = Some(Uuid::new_v4());
+        sel.account = Some(Uuid::new_v4());
+        let new_id = Uuid::new_v4();
+        sel.reset_for_new_system(new_id);
+        assert_eq!(sel.system, Some(new_id));
+        assert_eq!(sel.env, None, "新建系统后不得保留旧环境");
+        assert_eq!(sel.account, None, "新建系统后不得保留旧账号详情");
+    }
 }
 
 #[allow(dead_code)]

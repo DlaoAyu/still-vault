@@ -139,6 +139,9 @@ pub fn apply(ctx: &egui::Context) {
     style.spacing.indent = 16.0;
     style.spacing.scroll.bar_width = 10.0;
     style.spacing.scroll.floating = false;
+    // 关闭标签文本选择：可选中标签会吞掉右键（账号行菜单打不开）并抢占 Ctrl+C
+    // 的复制语义（把标签占位符写入剪贴板）。密码管理器不需要选中标签文字。
+    style.interaction.selectable_labels = false;
     ctx.set_style(style);
 }
 

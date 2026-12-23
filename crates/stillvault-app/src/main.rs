@@ -17,11 +17,32 @@ use eframe::egui;
 fn main() -> eframe::Result<()> {
     let args = config::parse_args();
 
+    // 冒烟模式使用一次性配置目录：不读写真实用户配置，退出后整体删除。
+    let smoke_cfg_dir = if args.smoke && std::env::var_os("STILLVAULT_CONFIG_DIR").is_none() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "stillvault-smoke-cfg-{}-{}",
+            std::process::id(),
+            stamp
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        std::env::set_var("STILLVAULT_CONFIG_DIR", &dir);
+        Some(dir)
+    } else {
+        None
+    };
+
     let instance_lock = match platform::acquire_app_lock() {
         Ok(file) => file,
         Err(msg) => {
             eprintln!("{}", msg);
             platform::focus_existing_window();
+            if let Some(dir) = smoke_cfg_dir {
+                let _ = std::fs::remove_dir_all(dir);
+            }
             return Ok(());
         }
     };
@@ -56,5 +77,8 @@ fn main() -> eframe::Result<()> {
             Ok(Box::new(app) as Box<dyn eframe::App>)
         }),
     );
+    if let Some(dir) = smoke_cfg_dir {
+        let _ = std::fs::remove_dir_all(dir);
+    }
     result
 }

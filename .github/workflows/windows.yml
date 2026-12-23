@@ -48,7 +48,7 @@ jobs:
       - name: 打包便携版
         shell: pwsh
         run: |
-          $v = "1.0.0"
+          $v = "1.0.1"
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target/release/stillvault.exe -DestinationPath "dist/StillVault-$v-x64-portable.zip" -Force
           Get-Item target/release/stillvault.exe, "dist/StillVault-$v-x64-portable.zip" | Select-Object Name, Length

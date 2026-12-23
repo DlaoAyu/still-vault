@@ -1,4 +1,4 @@
-; 静匣 StillVault 1.0.0 Windows x64 安装包脚本（NSIS 3）
+; 静匣 StillVault 1.0.1 Windows x64 安装包脚本（NSIS 3）
 ; 完全离线安装：不下载任何组件、不检查更新、不写联网配置。
 ; 用法（Linux 交叉编译或 Windows 原生）：
 ;   makensis -DVERSION=1.0.0 -DSRCEXE=target/x86_64-pc-windows-gnu/release/stillvault.exe installer/stillvault.nsi
@@ -8,7 +8,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.0.1"
 !endif
 !ifndef SRCEXE
   !define SRCEXE "target/x86_64-pc-windows-gnu/release/stillvault.exe"

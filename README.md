@@ -1,4 +1,4 @@
-# 静匣 StillVault 1.0.0
+# 静匣 StillVault 1.0.1
 
 完全离线、只在本机运行的 Windows 桌面密码管理器。按「系统 → 环境 → 账号」三级模型组织凭据，所有内容用一个加密库文件保存；没有账号体系、没有云端、没有遥测、没有自动更新。
 
@@ -59,6 +59,7 @@ Linux 需要 X11/Wayland 与 CJK 字体（Noto Sans CJK）；Windows 使用系�
 ```bash
 cargo test --workspace              # 全部单元测试 + 集成测试
 cargo test -p stillvault-core       # 只跑核心逻辑
+./scripts/gui-regression.sh         # GUI 回归（需要 Xvfb/xdotool/xclip）
 ```
 
 ### 3.3 Windows x64 产物（两种方式）
@@ -73,8 +74,8 @@ sudo apt install mingw-w64 nsis zip        # Debian/Ubuntu
 
 产物：
 
-- `dist/StillVault-1.0.0-x64-portable.zip`（便携版，解压即用）
-- `dist/StillVault-Setup-1.0.0-x64.exe`（NSIS 安装包，安装到 `Program Files\StillVault`）
+- `dist/StillVault-1.0.1-x64-portable.zip`（便携版，解压即用）
+- `dist/StillVault-Setup-1.0.1-x64.exe`（NSIS 安装包，安装到 `Program Files\StillVault`）
 
 首次联网 `cargo fetch` 后，可用 `CARGO_OFFLINE=1 ./scripts/build-windows.sh` 完全离线构建。
 
@@ -109,7 +110,7 @@ sudo apt install mingw-w64 nsis zip        # Debian/Ubuntu
 
 ### 4.2 加密设计
 
-- **KDF**：Argon2id，默认 m=47104 KiB（46 MiB）、t=3、p=1，16 B 随机盐；参数随库存储，可在 `8 MiB–1 GiB / t=1–10 / p=1–8` 范围内校验。
+- **KDF**：Argon2id，默认 m=65536 KiB（64 MiB）、t=12、p=1，16 B 随机盐；参数随库存储，可在 `8 MiB–1 GiB / t=1–16 / p=1–8` 范围内校验。旧库沿用自身参数，修改主密码时会用新默认参数重写头部。
 - **密钥层次**：主密码 → Argon2id → KEK（32 B，仅在栈上短暂存在）→ 包裹随机 DEK（32 B）→ HKDF-SHA256 派生子密钥 → AES-256-GCM。
 - **载荷**：库元数据 JSON 整体加密；每个账号密码**单独** AEAD 封装，AAD 绑定账号 UUID，仅在查看/复制时解出单条。
 - **完整性**：头部作 AAD；HMAC-SHA256 主密码 verifier；容器尾部 32 B SHA-256 校验和；写入后回读比对。
@@ -137,6 +138,7 @@ magic(8) | version(2) | kdf_algo(1) | m(4) t(4) p(4) | salt_len(1) | salt(16)
 ## 5. 测试与实测数据
 
 - 单元测试 + 集成测试：见 [docs/05-build-report.md](docs/05-build-report.md)（测试数量、通过结果、覆盖率范围）。
+- 独立测试报告（第三阶段）：[docs/04-test-report.md](docs/04-test-report.md)，当前缺陷修复记录见构建报告 §1。
 - 体积 / 启动 / 内存实测（标注 Linux 或 Windows）：[docs/05-build-report.md](docs/05-build-report.md)。
 
 ## 6. 已知限制与未验证项
@@ -146,7 +148,7 @@ magic(8) | version(2) | kdf_algo(1) | m(4) t(4) p(4) | salt_len(1) | salt(16)
 - 未做代码签名，SmartScreen 会提示未知发布者。
 - 未做自定义应用图标（使用系统默认）。
 - 内存清零为「主动覆盖 + Drop 清零」，不是 `mlock`/防换页到页面文件；不承诺抗冷启动攻击。
-- Argon2id 参数为默认值，未做低配机器解锁耗时自适应。
+- Argon2id 参数按基准机固定（64 MiB / t=12），未做低配机器的解锁耗时自适应；极慢机器可能接近 1.5 s 上限。
 - 便携版未实现「配置随 exe 走」（V1.1 便携模式范围）。
 - 自动锁定依赖应用内计时；系统休眠唤醒后按实际经过时间判断（未单独监听电源事件）。
 - 界面为 egui 自绘，未做屏幕阅读器无障碍适配。

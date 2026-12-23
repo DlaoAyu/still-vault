@@ -1,157 +1,191 @@
-# 构建与验证报告（V1.0.0）
+# 构建与验证报告（V1.0.1）
 
-本文件只记录**实际执行并观察到结果**的测量，未在 Windows 实机验证的项目单独列出。
-日期：2026-12-23。
+本文件只记录**实际执行并观察到结果**的测量；未在 Windows 实机验证的项目单独列出。
+日期：2026-12-23。上一版（V1.0.0）报告数据保留在 git 历史中。
 
-## 1. 构建环境
+## 1. 版本与缺陷修复
+
+版本由 `1.0.0` 升为 **`1.0.1`**（补丁版本）：修复 6 个测试缺陷并调整默认 KDF 参数；
+容器格式、库文件兼容性、配置格式均未变化，旧库可直接打开。
+
+| 编号 | 级别 | 根因 | 修复 | 回归验证 |
+| --- | --- | --- | --- | --- |
+| B-01 账号无法删除 | P1 | egui 0.29 的 `Label` 默认可选中（`selectable_labels=true`），会 `Sense::click_and_drag` 吞掉账号行文字区域的右键；行内也没有删除按钮 | 全局关闭标签文本选择（`theme.rs`），账号行新增「删除账号」图标；右键菜单原有逻辑恢复生效 | `scripts/gui-regression.sh`（右键→菜单→复制密码）+ 手工删除确认框截图 |
+| B-02 KDF 低于下限 | P1 | 默认 Argon2id 工作因子偏低：47 MiB / t=3，实测 77–118 ms | 默认改为 **64 MiB / t=12 / p=1**，`MAX_T_COST` 放宽到 16；新增基准工具与参数断言 | `examples/kdf_bench.rs` 端到端解锁 mean **604 ms**；单元测试 `default_kdf_params_meet_security_budget` |
+| B-03 Ctrl+C 不复制密码 | P2 | ① 可选中标签抢走 `Event::Copy`，把表格占位符「—」写入剪贴板；② 行控件可聚焦导致 `wants_keyboard_input()` 为真；③ egui/winit 把 Ctrl+C 转成 `Event::Copy`，原代码检查 `Key::C` 永远为假 | 关闭标签选择；行控件改为不可聚焦；快捷键改为读取 `Event::Copy`（Shift 区分用户名/密码）；仅在 Workspace 生效 | GUI 回归断言剪贴板等于密码；`copy_shortcut` 单元测试 |
+| B-04 确认框改对后错误不消失 | P2 | 「两次不一致」错误只在点击下一步时写入，输入变化不会清除 | 新增 `refresh_confirm_error`，每帧在密码一致/确认框为空时清除该错误 | 3 个单元测试 + GUI 截图（修正后错误立即消失） |
+| B-05 新建系统残留旧账号详情 | P2 | 新建系统只更新 `selection.system`，未清除 `env`/`account` | 新增 `Selection::reset_for_new_system`，新建系统后清空环境/账号与密码显示 | 单元测试 + GUI 截图（详情显示「未选择账号」空态） |
+| B-06 `--smoke` 污染配置 | P2 | 冒烟进程把临时库路径写入真实配置，且不删除临时库 | 冒烟强制使用一次性配置目录（`stillvault-smoke-cfg-*`），退出时删除配置目录与临时库，且跳过配置保存 | GUI 回归断言无 `config.json`、无残留临时目录；Wine 冒烟后同样无残留 |
+
+## 2. 构建环境
 
 | 项目 | 值 |
 | --- | --- |
 | 系统 | Debian GNU/Linux 13 (trixie)，内核 6.18.5，x86-64 |
 | CPU / 内存 | Intel Xeon Platinum 8582C，5 vCPU / 10 GB |
-| Rust | rustc 1.96.0 (2026-05-25)，Cargo 1.96.0 |
+| Rust | rustc 1.96.0，Cargo 1.96.0 |
 | 目标 | `x86_64-unknown-linux-gnu`、`x86_64-pc-windows-gnu`（mingw-w64） |
 | 打包 | NSIS 3（makensis）、zip 3.0 |
 | 辅助验证 | Xvfb 1280×800×24、Mesa llvmpipe 软件 GL、Wine 10.0、strace 6.13 |
 
-## 2. 测试结果
+## 3. 测试结果
 
 ```
 cargo test --workspace
-  stillvault（应用层 bin）    : 0 passed
-  stillvault_core（单元测试） : 80 passed, 0 failed
-  tests/pipeline.rs（集成）   : 6 passed, 0 failed
-  doc-tests                   : 0
-  合计 86 passed / 0 failed
+  stillvault（应用层 bin）    : 7 passed
+  stillvault_core（单元测试） : 81 passed
+  tests/pipeline.rs（集成）   : 6 passed
+  合计 94 passed / 0 failed
 ```
 
-覆盖范围：
+V1.0.0 为 86 个；本次新增 8 个回归测试：
 
-| 模块 | 覆盖点（示例） |
+| 测试 | 覆盖缺陷 |
 | --- | --- |
-| crypto | Argon2id 参数校验与派生、AES-GCM 加解/篡改拒绝、DEK 包裹/解包、verifier、HKDF 子密钥、随机性 |
-| format | 容器头解析、magic/版本、截断/多余尾部、校验和、错误口令、改主密码、`.svbak` 识别 |
-| store | 原子写入、回读校验、滚动备份 5 份与轮转、损坏文件另存、文件锁互斥、大小上限 |
-| secrets | 每账号独立 AEAD、AAD 绑定账号 ID、交叉解封失败、改密后重封 |
-| backup | 导出、预览计数、覆盖恢复、合并去重（系统名精确/环境名忽略大小写/用户名忽略大小写） |
-| import | UTF-8/UTF-16/GBK/GB18030 解码、RFC4180 引号与多行、列映射、错误行号、三种重复策略、固定目标 |
-| search | 仅非密码字段、大小写不敏感、分组、高亮区间、密码不命中 |
-| generator | 长度边界、字符类别必现、排除易混字符、强度估计 |
-| clipboard | 指纹匹配、到期判定、内容被替换时不误清 |
-| throttle | 失败计数、递增等待、上限、持久化 |
-| pipeline（集成） | 建库→增删改→保存→重开→校验→导出→导入→搜索→双写锁→2000 条性能预算→篡改拒绝 |
+| `app::tests::ctrl_c_copies_password_when_not_typing` | B-03（Ctrl+C/Shift+C 目标判定） |
+| `app::tests::ctrl_c_does_not_hijack_text_editing` | B-03（输入框聚焦时不抢占） |
+| `app::tests::new_system_selection_drops_previous_account` | B-05 |
+| `auth::tests::mismatch_error_clears_after_confirm_fixed` | B-04 |
+| `auth::tests::mismatch_error_clears_when_confirm_emptied` | B-04 |
+| `auth::tests::mismatch_error_stays_while_still_different` | B-04 |
+| `auth::tests::refresh_does_not_touch_unrelated_errors` | B-04 |
+| `crypto::tests::default_kdf_params_meet_security_budget` | B-02 |
 
-性能预算类集成测试：2000 账号的读取+搜索在测试断言阈值内完成（见 `crates/stillvault-core/tests/pipeline.rs`）。
+原有 86 个加密/格式/备份/导入/搜索/校验测试全部保持通过。
 
-## 3. 产物体积（实测）
+## 4. KDF 基准（B-02）
+
+测量工具（已入库，可复现）：
+
+```bash
+cargo run --release -p stillvault-core --example kdf_bench -- e2e 7
+cargo run --release -p stillvault-core --example kdf_bench -- 65536 12 1 5
+```
+
+| 参数（m KiB / t） | 单次派生 mean | 说明 |
+| --- | --- | --- |
+| 47104 / 3（旧默认） | 118 ms | 低于 0.3 s 下限 |
+| 65536 / 8 | 393 ms | 余量偏小 |
+| 65536 / 10 | 500 ms | 可用 |
+| **65536 / 12（新默认）** | **602 ms** | 采用 |
+| 65536 / 16 | ~800 ms（线性估算） | 慢机可能超过 1.5 s |
+
+端到端解锁（建库 → `format::unlock`，含 KDF、解密、结构校验，7 次采样）：
+
+```
+e2e unlock min=582.3ms mean=604.2ms max=690.4ms
+```
+
+结论：本机落在 PRD S-03 的 0.3–1.5 s 区间；KDF 峰值内存 64 MiB，符合 PRD 上限。
+测试报告环境在同参数下约快 1.5 倍，估算新参数在测试环境约 0.39–0.45 s。
+既有 1.0.0 库沿用自身参数；修改主密码会以新参数重写头部。详见 `docs/adr/0002-kdf-parameters.md`。
+
+## 5. 产物体积（实测）
 
 | 产物 | 字节 | 人类可读 |
 | --- | --- | --- |
-| Linux release 单文件 | 5,375,272 | 5.1 MiB |
-| **Windows x64 exe** | **3,858,432** | **3.68 MiB** |
-| 便携 ZIP | 2,016,966 | 1.92 MiB |
-| **NSIS 安装包** | **1,818,198** | **1.73 MiB** |
+| Linux release 单文件 | 5,380,560 | 5.13 MiB |
+| **Windows x64 exe** | **3,863,040** | **3.68 MiB** |
+| 便携 ZIP | 2,020,629 | 1.93 MiB |
+| **NSIS 安装包** | **1,821,096** | **1.74 MiB** |
 
-对照 PRD 预算（安装包 ≤15 MB、安装后 ≤40 MB）：**达标**。
-安装包已用 7-Zip 解析确认内含 `stillvault.exe` 与卸载程序资源。
+对照 PRD 预算（安装包 ≤15 MB、安装后 ≤40 MB）：**达标**。安装包已用 7-Zip 解析确认含 `stillvault.exe`。
 
 产物位置：
 
 ```
-dist/StillVault-1.0.0-x64-portable.zip
-dist/StillVault-Setup-1.0.0-x64.exe
+dist/StillVault-1.0.1-x64-portable.zip
+dist/StillVault-Setup-1.0.1-x64.exe
 target/x86_64-pc-windows-gnu/release/stillvault.exe
 ```
 
 SHA-256（本次构建）：
 
 ```
-684edbf5ab65701966cd0d6185b62d4796c8273e6faeaabf469da408676e87bf  stillvault.exe
-160c6c29364cb21eb816a46fec75672a95421e8411caed8089c5463e87b568b6  StillVault-1.0.0-x64-portable.zip
-a0cc69bf94d2c25877eb29559253a22ca62fe0c51a84e5c2de4de1cef44ddcbd  StillVault-Setup-1.0.0-x64.exe
+e4416b9e024077cd5e6a1464d443025913fd15b9602d523ff307999b290cbb02  stillvault.exe
+c4cbe0dc71d9e9b8905d51faf52906810b6e3502c313d95aae32a4779402196e  StillVault-1.0.1-x64-portable.zip
+534d873b890c12ae2cde02847a74b79618b33043481f942aba0137ba3d5f7303  StillVault-Setup-1.0.1-x64.exe
 ```
 
-## 4. 启动与内存（实测）
+## 6. 启动与内存（实测）
 
-### 4.1 Linux（Xvfb + Mesa llvmpipe 软件渲染）
+| 指标 | 实测 | 说明 |
+| --- | --- | --- |
+| Linux 冷启动首帧 | 45–60 ms（多次 `--smoke`） | 与 1.0.0 持平 |
+| Linux 解锁后空闲 RSS | 163.3 MB（HWM 165.7 MB） | Xvfb + Mesa llvmpipe 软件渲染，含驱动与字体开销 |
+| Windows exe（Wine 10）启动首帧 | 268 ms | 非真机，含 Wine 加载开销 |
+| 解锁（新参数，本机 release） | 604 ms | 见 §4 |
 
-| 指标 | 实测 |
-| --- | --- |
-| 冷启动到首帧 | **44–45 ms**（`--smoke` 输出 `first_frame_ms`，多次 41–50 ms） |
-| 解锁后空闲 RSS | **162.8 MB**（VmHWM 165.6 MB，13 线程） |
-| 其中匿名私有 | ~95.9 MB（字体 + egui 网格 + Mesa 缓冲） |
-| 其中文件私有 | ~62.9 MB（Mesa/LLVM 共享库） |
+PRD 空闲内存预算 ≤80 MB；Linux 软件渲染环境未达标，Windows 真机私有工作集仍未实测。
 
-说明：该数值含 **Mesa llvmpipe 软件光栅化** 的 JIT 与帧缓冲开销，**不代表 Windows 上 GPU 加速的私有工作集**；Windows 真机内存未实测（见 §6）。
-PRD 空闲内存预算为 ≤80 MB，Linux 软件渲染环境下**未达标**，Windows 环境待验证。
+## 7. 离线验证（实测）
 
-### 4.2 Windows exe（Wine 10 兼容层，非真实 Windows）
-
-| 指标 | 实测 |
-| --- | --- |
-| 启动到首帧 | 303–394 ms（含 Wine 自身加载开销） |
-| 冒烟 | `SMOKE first_frame_ms=303`，退出码 0 |
-| 安装包 | NSIS 32 位引导器，本环境缺 WoW64 组件无法在 Wine 中执行安装（打包内容已用 7-Zip 校验） |
-
-## 5. 离线验证（实测）
-
-在 `strace -f -e trace=network` 下完成「建库→解锁→工作区」冒烟：
+`strace -f -e trace=network` 下完成「建库→解锁→工作区」冒烟：
 
 ```
 AF_INET / AF_INET6 套接字数量：0
-仅有的 2 个 socket() 均为 AF_UNIX，连接 /tmp/.X11-unix/X*（本地显示服务）
+仅有 AF_UNIX（本地 X11 显示服务）
 ```
 
-即运行期没有任何 IP 网络连接。依赖树中不含 HTTP 客户端（无 reqwest/hyper/ureq），
-`egui` 传递依赖里的 `webbrowser` 仅在被要求打开外链时才会调用，本应用没有任何外链入口。
+V1.0.1 代码变更未引入任何网络能力。
 
-## 6. 未在 Windows 实机验证的部分（如实列出）
+## 8. 回归与冒烟记录
 
-1. **Windows 10/11 真机运行**：仅在 Wine 10 下冒烟通过；真实 Windows 的 DPI 缩放、字体、GPU 驱动行为未验证。
-2. **Windows 剪贴板增强排除**：`CanIncludeInClipboardHistory` / `CanUploadToCloudClipboard` / `ExcludeClipboardContentFromMonitorProcessing` 私有格式已实现并编译通过，未在真实剪贴板历史/云剪贴板中验证。
-3. **锁屏/休眠即锁**：`OpenInputDesktop` 轮询实现已编译，未在真实锁屏、休眠、多用户切换下验证（Wine 下该路径不生效）。
-4. **`MoveFileExW` 原子替换**：代码在 Windows 下走该分支，但断电/强杀场景未在 NTFS 实机验证。
-5. **单实例窗口聚焦**：`FindWindowW`+`SetForegroundWindow` 聚焦逻辑未实机验证（Linux 下验证了实例锁会拒绝第二实例）。
-6. **NSIS 安装/卸载全流程**：安装包可生成且内容正确，但未在 Windows 上执行安装、开始菜单、卸载与注册表项验证。
-7. **GitHub Actions**：工作流文件已提交，但本环境无法触发 `windows-latest`；未取得真实 CI 运行结果。
-8. **代码签名**：未签名，SmartScreen 会提示未知发布者。
-9. **高 DPI 100%/125%/150%/200%**：egui 原生缩放，仅在 100% 下截图检查，未逐档验证。
+自动（可复跑）：
 
-## 7. 手工 GUI 冒烟（已实际操作并截图核对）
+```
+cargo test --workspace                  # 94 passed
+./scripts/gui-regression.sh             # B-01 / B-03 / B-06
+PASS B-01 账号行右键菜单可打开且“复制密码”生效
+PASS B-03 Ctrl+C 复制密码
+PASS B-06 冒烟不写配置且清理临时库
+```
 
-在 Xvfb 下用 xdotool 驱动真实二进制，逐项确认：
+手工截图核对（Xvfb + xdotool 驱动真实窗口）：
 
 | 流程 | 结果 |
 | --- | --- |
-| 初始化向导 4 步 → 建库 | 通过；生成 471 B 库文件，权限 600，目录无明文文件 |
-| 主密码 <12 字符 / 两次不一致 | 拦截（按钮禁用 + 字段错误提示） |
-| 错误密码解锁 | 提示「已连续错误 N 次，再错 M 次将进入等待」；正确密码解锁成功 |
-| 新建系统 / 环境 / 账号 | 通过；列表、分组、徽章、详情正确 |
-| 密码生成器 | 生成 20 位含符号密码，强度显示，可回填表单 |
-| 复制密码 | 剪贴板得到生成密码；标题栏 20 s 倒计时；22 s 后剪贴板为空 |
-| 显示密码 | 明文显示 10 s 后自动复原，眼睛图标切换 |
-| 搜索 | 输入 `tester` 命中导入账号，分组与高亮正确；页面提示密码不参与搜索 |
-| 手动锁定 Ctrl+L | 立即锁定，显示锁定遮罩与锁定时间 |
-| 空闲自动锁定 | 设为 1 分钟后静置 68 s，自动锁定（提示「空闲超时」） |
-| 单实例 | 第二个进程输出「静匣已在运行」并退出，首实例不受影响 |
-| 库被占用 | 另一进程持有库锁时，解锁页提示「另一个实例已打开此库…暂不加载数据」 |
-| 损坏库检测 | 篡改 1 字节后启动显示「完整性校验未通过：文件已损坏或被修改」，提供备份恢复与诊断导出，不覆盖原文件 |
-| 备份导出 | 生成 2.1 KB `.svbak`，显示 SHA-256、大小与「打开所在文件夹」 |
-| 备份预览/合并恢复 | 预览「2 系统 · 3 环境 · 3 账号」、KDF 参数；执行合并提示「新增 0…跳过 3 个重复账号」 |
-| CSV 导入 6 步 | 自动映射、预览「可导入 2 行/错误 0」、固定目标、导入完成「新增 1 系统 2 环境 2 账号」 |
-| 关于页 | 版本、构建目标、离线声明、加密实现、数据位置、指纹、License: TBD |
+| B-01 右键用户名文字 | 菜单出现：复制密码/复制用户名/编辑账号/删除账号… |
+| B-01 行内删除图标 | 打开「删除账号」确认框，提示将自动生成滚动备份 |
+| B-02 新建库解锁 | 新参数建库，解锁约 0.6 s 进入工作区 |
+| B-03 Ctrl+C | 剪贴板为密码，提示「密码已复制，20 秒后自动清除剪贴板」 |
+| B-03 Ctrl+Shift+C | 剪贴板为用户名，提示「用户名已复制…」 |
+| B-04 初始化第 2 步 | 不一致时显示错误；改正确后错误立即消失，仍停留在第 2 步 |
+| B-05 新建系统 | 右侧详情显示「未选择账号」空态，不再残留上一系统账号 |
+| B-06 `--smoke` | 不生成 `config.json`，退出后无临时库残留（Linux 与 Wine 均验证） |
 
-截图证据保存在交付目录 `/workspace/deliverables/screenshots/`（Linux 环境，中文界面）。
+V1.0.0 已完成并保持通过的手工项：初始化 4 步、错误密码节流、增删改、生成器、显示 10 秒复原、
+搜索高亮、手动/自动锁定、单实例、库占用提示、损坏库恢复、备份导出/预览/合并、CSV 导入全流程。
 
-## 8. 可复现构建
+## 9. 未在 Windows 实机验证的部分（如实列出）
+
+1. Windows 10/11 真机运行：仅在 Wine 10 下冒烟通过；DPI、字体、GPU 驱动行为未验证。
+2. Windows 剪贴板历史/云剪贴板排除标记未在真实系统验证。
+3. 锁屏/休眠即锁（`OpenInputDesktop`）未在真实锁屏、休眠、多用户切换下验证。
+4. `MoveFileExW` 原子替换的断电/强杀场景未在 NTFS 实机验证。
+5. 单实例 `FindWindowW`+`SetForegroundWindow` 聚焦未实机验证。
+6. NSIS 安装/卸载全流程未在 Windows 执行（安装包内容已校验）。
+7. GitHub Actions 工作流未在真实 CI 运行。
+8. 代码签名缺失，SmartScreen 会提示未知发布者。
+9. 高 DPI 100%/125%/150%/200% 未逐档验证。
+10. 低配机器解锁耗时未实测；按参数推算可能接近 1.5 s 上限。
+
+## 10. 可复现构建
 
 ```bash
-# Linux 开发
+# Linux
 cargo build --release -p stillvault-app
+
+# 测试与回归
+cargo test --workspace
+./scripts/gui-regression.sh
 
 # Windows x64（需 rustup target add x86_64-pc-windows-gnu + mingw-w64 + nsis）
 ./scripts/build-windows.sh
+
+# KDF 基准
+cargo run --release -p stillvault-core --example kdf_bench -- e2e 7
 ```
 
-CI：`.github/workflows/windows.yml`（windows-latest：`cargo test --workspace` → release → 冒烟 → 上传 exe/zip/安装包）。
+CI：`.github/workflows/windows.yml`（windows-latest：测试 → release → 冒烟 → 上传产物）。
 本仓库未在 GitHub 上实际运行过该工作流。

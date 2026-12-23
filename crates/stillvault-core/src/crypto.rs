@@ -18,18 +18,20 @@ pub const KEY_LEN: usize = 32;
 pub const TAG_LEN: usize = 16;
 pub const VERIFIER_LEN: usize = 32;
 
-/// 默认 KDF 参数：Argon2id，46 MiB / 3 次迭代 / 1 并行度。
+/// 默认 KDF 参数：Argon2id，64 MiB / 12 次迭代 / 1 并行度。
 ///
-/// 峰值内存约 47 MiB（低于 PRD 的 64 MiB 上限），在基准机上解锁耗时约 0.3–1.0 s。
-/// 参数随库存储，升级时可在新库或改密时提高，不影响旧库读取。
-pub const DEFAULT_M_COST_KIB: u32 = 47_104;
-pub const DEFAULT_T_COST: u32 = 3;
+/// 峰值内存 64 MiB（PRD 上限 64 MiB），2026-12-23 于 5 vCPU 云主机 release 构建实测
+/// 端到端解锁约 0.6 s（`cargo run --release -p stillvault-core --example kdf_bench -- e2e`），
+/// 落在 PRD S-03 的 0.3–1.5 s 区间，并为更快的机器留出高于 0.3 s 下限的余量。
+/// 参数随库存储，旧库按自身参数解锁；修改主密码时用新默认参数重写头部即可升级。
+pub const DEFAULT_M_COST_KIB: u32 = 65_536;
+pub const DEFAULT_T_COST: u32 = 12;
 pub const DEFAULT_P_COST: u32 = 1;
 
 pub const MIN_M_COST_KIB: u32 = 8 * 1024;
 pub const MAX_M_COST_KIB: u32 = 1024 * 1024;
 pub const MIN_T_COST: u32 = 1;
-pub const MAX_T_COST: u32 = 10;
+pub const MAX_T_COST: u32 = 16;
 pub const MIN_P_COST: u32 = 1;
 pub const MAX_P_COST: u32 = 8;
 
@@ -238,6 +240,23 @@ mod tests {
         assert!(KdfParams::new(8 * 1024, 0, 1, [7u8; SALT_LEN]).is_err());
         assert!(KdfParams::new(8 * 1024, 1, 0, [7u8; SALT_LEN]).is_err());
         assert!(KdfParams::new(MAX_M_COST_KIB + 1, 1, 1, [7u8; SALT_LEN]).is_err());
+    }
+
+    /// B-02 回归：默认参数必须满足 PRD 的 KDF 内存上限（≤64 MiB），
+    /// 且工作因子（m×t）不低于为达到 0.3 s 下限而定的基线。
+    #[test]
+    fn default_kdf_params_meet_security_budget() {
+        let p = KdfParams::default_random().unwrap();
+        assert_eq!(p.algo, 1, "必须为 Argon2id");
+        assert_eq!(p.m_cost_kib, 65_536);
+        assert_eq!(p.t_cost, 12);
+        assert_eq!(p.p_cost, 1);
+        assert!(p.m_cost_kib <= 65_536, "KDF 峰值内存不得超过 64 MiB");
+        assert!(
+            u64::from(p.m_cost_kib) * u64::from(p.t_cost) >= 655_360,
+            "工作因子过低，无法保证 0.3 s 下限"
+        );
+        assert_ne!(p.salt, [0u8; SALT_LEN], "盐必须随机生成");
     }
 
     #[test]
