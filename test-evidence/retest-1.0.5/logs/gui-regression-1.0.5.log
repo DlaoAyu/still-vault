@@ -1,13 +1,25 @@
-第二个进程退出码=0 耗时=42ms
+第二个进程退出码=0 耗时=44ms
 静匣已在运行。请切换到已打开的窗口（本进程即将退出）。
 PASS S-02 二次启动进程正常退出（退出码 0）
-PASS S-02 二次启动进程快速退出（42ms < 5000ms）
+PASS S-02 二次启动进程快速退出（44ms < 5000ms）
 PASS S-02 仍只有 1 个实例进程（实际 1）
 PASS S-03 仍只有 1 个应用窗口（实际 1）
 PASS S-03 已有窗口仍然可见（可见窗口 1）
 PASS S-03 窗口标题未变（静匣 StillVault）
 PASS S-03 原实例进程仍在运行
+command: mousemove
+command: click
+command: key
+PASS S-05 Ctrl+C 复制密码写入剪贴板
+PASS S-05 未到 TTL 时仍保留（1s）
+PASS S-05 到期后自动清空（2s TTL）
+command: mousemove
+command: click
+command: key
+command: key
+PASS S-05 新复制取消旧计时（2.4s 时仍在）
+PASS S-05 新计时到期后清空
 PASS S-04 关闭窗口后进程退出
 PASS S-04 实例锁已释放：可再次启动（窗口 2097155）
 
-== gui-regression-1.0.5: PASS=9 FAIL=0 ==
+== gui-regression-1.0.5: PASS=14 FAIL=0 ==

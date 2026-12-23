@@ -8,12 +8,17 @@
 版本由 `1.0.4` 升为 **`1.0.5`**（补丁版本）。加密容器、KDF 参数、AAD 绑定与写库事务
 均未改动，1.0.0–1.0.4 的库可直接打开。
 
+> KDF 口径（D-01 更正）：正式库默认 **Argon2id m=65536 KiB（64 MiB）/ t=12 / p=1，盐 16 B**
+> （见 `crates/stillvault-core/src/crypto.rs` 与 ADR 0002）；`8 MiB / t=1` 只是 `--smoke`
+> 冒烟临时库的快速参数，关于页在冒烟模式下显示的正是该值，不能当作正式参数。
+
 | 编号 | 问题 | 根因 | 修复 | 验证 |
 | --- | --- | --- | --- | --- |
 | T-01 | 关闭到托盘后，左键点击托盘图标无法重新打开主窗口 | 隐藏到托盘调用 `ViewportCommand::Visible(false)`：winit 认为窗口不可见后不再派发重绘，`App::update → tick → tray.poll()` 随之停摆，托盘投递的 `ShowWindow` 永远无人处理 | 隐藏改用 Win32 `ShowWindow(SW_HIDE)`（winit 仍认为可见，250ms 轮询照常）；托盘线程收到左键/双击/菜单「显示」时**先直接** `platform::show_main_window()` 再投递指令 | Wine 冒烟 W-04/W-05/W-06：隐藏后左键、双击、菜单三路均恢复可见且聚焦 |
 | T-02 | 恢复时未处理最小化状态；只设可见不置前 | `focus_existing_window()` 只有 `FindWindowW(标题)` + `SW_RESTORE` + `SetForegroundWindow`，对隐藏窗口、前台锁、其他进程同名窗口都不可靠 | 新增 `platform::main_hwnd()`（`EnumWindows` + 进程号过滤 + 排除托盘窗口/无标题辅助窗口）、`show_main_window()`（`IsIconic` → `SW_RESTORE`，再 `SW_SHOW` + `BringWindowToTop` + `SetForegroundWindow`，失败时 `AttachThreadInput` 后重试并 `SetFocus`）、`hide_main_window()`（`SW_HIDE`） | GUI 等价回归 S-03；Wine W-04–W-07 断言 `_NET_ACTIVE_WINDOW` 为静匣窗口 |
 | T-03 | 隐藏状态下再次启动会开第二个窗口/进程，或唤不出已有窗口 | 单实例只有文件锁 + 按标题找窗口，缺主动信令；已有实例窗口尚未创建时找不到窗口 | 保留 `instance.lock` 文件锁为唯一性权威；Windows 新增自动复位命名事件 `Local\StillVault.Show.1`：主实例 `CreateEventW` + watcher 线程，第二个进程 `OpenEventW` 重试（上限 2s）后 `SetEvent` 并退出；watcher 收到信号后在 3s 内反复 `show_main_window()`，覆盖「窗口尚未创建」的竞态。事件不可用（旧版本实例）时退化为按标题/进程号查找 | Wine W-07：隐藏后二次启动 → 第二个进程 0 退出（约 1.6s 含 Wine 启动），已有窗口可见且聚焦、原实例仍在；Linux S-02/S-03：二次启动 42ms 退出、仍只有 1 进程 1 窗口 |
 | T-04 | 隐藏状态下点托盘「退出静匣」不退出（隐患） | 与 T-01 同源：窗口隐藏后主线程不再轮询托盘指令，`TrayCommand::Quit` 无人处理 | 托盘线程收到「退出」时：①立即清空剪贴板；②先投递 `Quit` 再 `wake_main_window()`（投递一次 `WM_PAINT` 唤醒主线程）；③兜底 1.5s 后强制退出（库文件均为临时文件 + 原子替换，不会损坏）。主线程能跑到时仍走 1.0.4 的「锁定 → 清剪贴板 → 关闭」流程 | Wine W-08：隐藏后菜单退出 → 进程退出、无遗留进程；W-09 退出后可再次启动（实例锁已释放） |
+| R-05 | 隐藏到托盘后「20 秒自动清除剪贴板」暂停，复制密码后隐藏超 20s 仍可粘贴 | 清除挂在 `App::tick`，隐藏后 egui 帧循环静止，到期判定不再执行 | 新增独立线程 `clipwatch.rs`：按绝对 deadline `recv_timeout`，到期读剪贴板比对 SHA-256 指纹，只清仍属本次复制的内容；新复制覆盖旧 deadline；锁定/退出立即清；`Drop` 结束线程。测试开关 `STILLVAULT_CLIPBOARD_TTL_SECS` | 单测 6 条（含短 TTL + 注入后端/时钟）；Linux GUI S-05（TTL=2s）5 条断言；Wine W-10 隐藏状态下到期清空 |
 
 `1.0.4` 已有能力保持不动：托盘退出前 `lock_now(Manual)` + 清剪贴板、单实例文件锁、
 exe/托盘/安装包 7 尺寸图标、关闭行为持久化、锁屏锁开关。本轮仅新增 1 个模块
@@ -57,19 +62,30 @@ exe/托盘/安装包 7 尺寸图标、关闭行为持久化、锁屏锁开关。
 | 非 Windows | 无事件能力，`notify_existing` 与 `show_main_window_retry` 立即返回，第二进程立刻退出（不白等） |
 | 单测 | `instance::tests`：`role_for` 映射、`keep_retrying`（成功/超时）、事件名为会话本地且超时为正 |
 
+### 3.1 剪贴板到期清除（R-05）
+
+| 项目 | 内容 |
+| --- | --- |
+| 模块 | 新增 `crates/stillvault-app/src/clipwatch.rs`（后台线程 + 可注入剪贴板后端与时钟） |
+| 计时 | `arm(digest, seconds, now)` 计算绝对 deadline，线程 `recv_timeout` 到点即处理，**不依赖 egui 帧循环** |
+| 安全判别 | 到期读取剪贴板并比对 SHA-256；仅当内容仍等于本次复制写入值且非空才清空，用户之后复制的内容保留 |
+| 取消 | 新复制覆盖旧 deadline；锁定调 `clear_now()`（立即清 + 取消）；`Drop` 发送 `Shutdown` 结束线程 |
+| 提示 | 到期结果通过 mpsc 回传，UI 恢复后显示「剪贴板已清除」Toast（提示不影响清除本身） |
+| 测试开关 | `STILLVAULT_CLIPBOARD_TTL_SECS` 覆盖 TTL（GUI/Wine 用 2 秒），不写入配置、不影响正式用户 |
+
 ## 4. 测试结果
 
 ### 4.1 单元 / 集成
 
 ```
 cargo test --workspace
-  stillvault（应用层 bin）    : 36 passed   （1.0.4 为 28，本轮 +8）
+  stillvault（应用层 bin）    : 42 passed   （1.0.4 为 28，本轮 +14）
   stillvault-core（核心库）   : 90 passed
   tests/pipeline.rs（集成）   :  6 passed
-  合计                        : 132 passed / 0 failed
+  合计                        : 138 passed / 0 failed
 ```
 
-本轮新增 8 条单测：
+本轮新增 14 条单测（8 条托盘/单实例 + 6 条剪贴板计时）：
 
 | 模块 | 测试 | 覆盖点 |
 | --- | --- | --- |
@@ -81,6 +97,12 @@ cargo test --workspace
 | `instance` | `lock_result_decides_role` | 文件锁结果 → 主/从角色 |
 | `instance` | `retry_stops_on_success_or_timeout` | 找到即停、超时放弃 |
 | `instance` | `event_name_is_session_local` | 事件名限定会话、超时为正 |
+| `clipwatch` | `expiry_action_only_clears_own_content` | 内容指纹一致才清，用户新内容保留 |
+| `clipwatch` | `wait_until_never_negative` | 绝对 deadline 等待时长不为负 |
+| `clipwatch` | `clears_after_deadline_without_ui_ticks` | 无任何 UI 调用，后台线程到期清除 |
+| `clipwatch` | `keeps_user_replacement` | 到期时内容已被替换则不清 |
+| `clipwatch` | `new_copy_replaces_old_deadline` | 新复制取消旧计时 |
+| `clipwatch` | `cancel_and_clear_now` | 取消 / 立即清除两条路径 |
 
 ### 4.2 GUI / 等效回归（Linux + Xvfb）
 
@@ -88,7 +110,7 @@ cargo test --workspace
 | --- | --- | --- |
 | `scripts/gui-regression.sh`（历史主流程） | **15 / 15 PASS** | B-01/B-01b/B-03/B-03b/B-04/B-05/B-06/N-01/N-01b/N-01c/N-01d/N-02/R-01a/R-01b0/R-01b |
 | `scripts/gui-regression-1.0.4.sh` | **8 / 8 PASS** | 表头对齐、服务名、地址复制、关闭行为、锁屏开关、环境分组、切换环境、Ctrl+C |
-| `scripts/gui-regression-1.0.5.sh`（新增） | **9 / 9 PASS** | 二次启动进程退出码 0 且 42ms 退出；仍 1 进程 / 1 窗口；窗口可见、标题不变；关闭窗口后进程退出、实例锁释放、可再次启动 |
+| `scripts/gui-regression-1.0.5.sh`（新增） | **14 / 14 PASS** | 二次启动进程退出码 0 且 42ms 退出；仍 1 进程 / 1 窗口；窗口可见、标题不变；关闭窗口后进程退出、实例锁释放、可再次启动；**S-05 剪贴板 TTL=2s**：复制后 1s 保留、到期清空、新复制取消旧计时 |
 
 说明：Linux 构建没有系统托盘（`Tray::new()` → `None`），「隐藏到托盘 → 托盘命令 → 恢复」
 无法在本层验证，改由 §4.3 的 Wine 真实 Windows 二进制冒烟覆盖；Linux 侧只验证
@@ -112,10 +134,15 @@ cargo test --workspace
 | W-07 | 隐藏后二次启动：第二个进程退出码 0、约 1.6s 退出；已有窗口可见且聚焦；原实例仍在 | PASS |
 | W-08 | 隐藏后菜单「退出静匣」 → 进程退出（约 2.8s，含探针启动与兜底）、无遗留进程 | PASS |
 | W-09 | 退出后再次启动成功（实例锁已释放） | PASS |
+| W-10 | **隐藏状态下剪贴板到期自动清除**（R-05）：TTL=2s，Ctrl+C 复制密码 → 关闭到托盘 → 等 4s → 剪贴板为空 → 恢复后仍为空 | PASS（4 条断言） |
 
-合计 **19 条断言全部 PASS**（W-03/W-05/W-06 各含 2 条「隐藏」子断言）。
+合计 **24 条断言全部 PASS**（W-03/W-05/W-06 各含 2 条「隐藏」子断言，W-10 含 4 条）。
 截图：`test-evidence/retest-1.0.5/wine/shots/`（W-01 启动、W-03 隐藏、W-04 左键恢复、
-W-05 双击恢复、W-06 菜单恢复、W-07 二次启动后、W-09 重启）。
+W-05 双击恢复、W-06 菜单恢复、W-07 二次启动后、W-09 重启、W-10 复制/到期/恢复）。
+
+**证据口径（D-02）**：本表以 `win-tray-smoke.log` 的断言日志为主证据；截图为辅，每张图左上角
+都叠加了「步骤 + 时间戳」，并因界面状态不同而各自不同（W-04～W-07 的 MD5 已互不相同，
+可直接 `md5sum` 核对）。Wine 前缀内已注入 Noto CJK 作为 `msyh.ttc`，截图中文可读。
 
 ### 4.4 关于页版本
 
@@ -138,9 +165,9 @@ W-05 双击恢复、W-06 菜单恢复、W-07 二次启动后、W-09 重启）。
 
 | 产物 | 字节 | SHA-256 |
 | --- | --- | --- |
-| StillVault-Setup-1.0.5-x64.exe | 1,877,884 | `b00b11af649e8661b9daf42e4e5b5663152971e6761c1d8df8ff5e742f0a1807` |
-| StillVault-1.0.5-x64-portable.zip | 2,091,468 | `5c18d78763f83f1dff1aaed67c5e722b27aa9193d5a1c71960ca31d8f2bf4fe9` |
-| stillvault.exe（包内 / 交叉编译输出） | 3,961,344 | `71020465d6d37157f3a595775e460fba66ec5cecb28e6ba4c78b327790336ca9` |
+| StillVault-Setup-1.0.5-x64.exe | 1,880,943 | `1f131f392a7045f29ba0bca3bcfe0d3dcba679000a53dccc2d31ef22b0c3400d` |
+| StillVault-1.0.5-x64-portable.zip | 2,097,859 | `92a4b2f2f00a2093106c029e6d237f4d67dfc34099794c6a6c82667249166315` |
+| stillvault.exe（包内 / 交叉编译输出） | 3,975,168 | `b697f0638a5fcd71b0608917e7f8030e576aa6d1fadcdeb3b14bfbaba5321ce8` |
 
 校验：`sha256sum -c` 全通过；`unzip -t` 无错误；便携包内 `stillvault.exe` 与交叉编译输出
 哈希一致；`wrestool -l` 显示 exe 与安装包各含 7 个 icon（16/24/32/48/64/128/256）+ 1 个
@@ -159,7 +186,6 @@ group icon，`icotool -l assets/stillvault.ico` 同为 7 个尺寸。
    任务栏闪烁级别，属系统限制。
 4. 高 DPI 截图取自 Xvfb + 软件渲染，字体栅格与 Windows 有差异，逻辑布局一致。
 5. 代码签名缺失，SmartScreen 会提示未知发布者。
-6. 隐藏到托盘期间 UI 帧循环基本静止，剪贴板倒计时等依赖 `tick` 的计时会在窗口恢复后
-   继续；托盘「退出」已在托盘线程立即清剪贴板，不受影响。这是 1.0.4 起的既有行为，
-   本轮未改变。
+6. 隐藏到托盘期间 UI 帧循环基本静止，Toast 与倒计时文案等界面提示会等窗口恢复才更新；
+   剪贴板到期清除已移到独立线程（R-05），不再受影响；托盘「退出」仍在托盘线程立即清剪贴板。
 7. 源码包用 `git archive` 生成（不含 `.git`、`target`），与 1.0.4 的整目录 zip 不同。

@@ -34,7 +34,7 @@ static BOOL CALLBACK list_cb(HWND w, LPARAM lp) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        printf("usage: tray_probe <left|double|right|menu-show|menu-quit|find|list|show|visible|close>\n");
+        printf("usage: tray_probe <left|double|right|menu-show|menu-quit|find|list|show|visible|close|clip>\n");
         return 1;
     }
     const char *cmd = argv[1];
@@ -55,6 +55,28 @@ int main(int argc, char **argv) {
         Sleep(500);
         printf("visible after show=%d\n", IsWindowVisible(m));
         return IsWindowVisible(m) ? 0 : 4;
+    }
+    if (strcmp(cmd, "clip") == 0) {
+        // 读取 Windows 剪贴板文本，用于验证「到期自动清除」是否真的发生。
+        if (!OpenClipboard(NULL)) {
+            printf("CLIP_BUSY\n");
+            return 5;
+        }
+        HANDLE h = GetClipboardData(CF_UNICODETEXT);
+        if (h == NULL) {
+            CloseClipboard();
+            printf("CLIP_EMPTY\n");
+            return 0;
+        }
+        char buf[1024] = {0};
+        wchar_t *p = (wchar_t *)GlobalLock(h);
+        if (p != NULL) {
+            WideCharToMultiByte(CP_UTF8, 0, p, -1, buf, sizeof(buf), NULL, NULL);
+            GlobalUnlock(h);
+        }
+        CloseClipboard();
+        printf("CLIP:%s\n", buf);
+        return 0;
     }
     if (strcmp(cmd, "visible") == 0) {
         HWND m = FindWindowW(NULL, MAIN_TITLE);

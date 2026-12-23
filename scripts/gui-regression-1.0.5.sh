@@ -26,6 +26,8 @@ exec > >(tee -a "$LOG") 2>&1
 D=":97"
 export DISPLAY="$D"
 export WINIT_X11_SCALE_FACTOR=1
+# R-05：剪贴板自动清除用 2 秒 TTL 验证到期即清（正式默认 20 秒）。
+export STILLVAULT_CLIPBOARD_TTL_SECS=2
 CFG="$(mktemp -d)"; HOME_DIR="$(mktemp -d)"
 PASS=0; FAIL=0
 ok() { PASS=$((PASS + 1)); echo "PASS $1"; }
@@ -83,6 +85,29 @@ TITLE=$(xdotool getwindowname "$WID" 2>/dev/null)
 [ "$TITLE" = "静匣 StillVault" ]; check "S-03 窗口标题未变（$TITLE）" "$?"
 kill -0 "$APP_PID" 2>/dev/null; check "S-03 原实例进程仍在运行" "$?"
 import -window "$WID" "$REG/S-03-main-window-after-second-launch.png" 2>/dev/null
+
+# ---------- S-05 剪贴板到期自动清除（R-05，TTL=2s） ----------
+clip_get() { xclip -o -selection clipboard 2>/dev/null | tr -d '\n'; }
+xdotool windowfocus --sync "$WID" 2>/dev/null
+xdotool mousemove 300 214; sleep 0.3; xdotool click 1; sleep 0.6
+xdotool key ctrl+c; sleep 0.8
+C1="$(clip_get)"
+[ "$C1" = "Smoke#Prod-2026" ]; check "S-05 Ctrl+C 复制密码写入剪贴板" "$?"
+sleep 1
+C2="$(clip_get)"
+[ "$C2" = "Smoke#Prod-2026" ]; check "S-05 未到 TTL 时仍保留（1s）" "$?"
+sleep 2.5
+C3="$(clip_get)"
+[ -z "$C3" ]; check "S-05 到期后自动清空（2s TTL）" "$?"
+# 新复制取消旧计时：两次复制间隔 1.2s，旧 deadline 到时不得清掉新内容
+xdotool mousemove 300 214; sleep 0.3; xdotool click 1; sleep 0.4
+xdotool key ctrl+c; sleep 1.2
+xdotool key ctrl+c; sleep 1.2
+C4="$(clip_get)"
+[ "$C4" = "Smoke#Prod-2026" ]; check "S-05 新复制取消旧计时（2.4s 时仍在）" "$?"
+sleep 1.5
+C5="$(clip_get)"
+[ -z "$C5" ]; check "S-05 新计时到期后清空" "$?"
 
 # ---------- S-04 关闭窗口 → 进程退出、实例锁释放 ----------
 xdotool windowclose "$WID" 2>/dev/null

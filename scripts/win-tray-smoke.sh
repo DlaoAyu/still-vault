@@ -64,6 +64,13 @@ trap cleanup EXIT
 wineboot -u >"$EVID/wineboot.log" 2>&1
 wine wineserver -w >/dev/null 2>&1
 
+# Wine 前缀里没有中文字体，界面会显示成方块；拷一份 Noto CJK 当微软雅黑，截图才可读。
+CJK_SRC=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+FONTDIR="$WINEPREFIX/drive_c/windows/Fonts"
+if [ -f "$CJK_SRC" ] && [ -d "$FONTDIR" ] && [ ! -f "$FONTDIR/msyh.ttc" ]; then
+  cp "$CJK_SRC" "$FONTDIR/msyh.ttc" && echo "已注入中文字体（msyh.ttc）"
+fi
+
 CFGDIR="$WINEPREFIX/drive_c/svcfg"
 mkdir -p "$CFGDIR"
 cat > "$CFGDIR/config.json" <<'JSON'
@@ -79,7 +86,17 @@ fi
 wid() { xdotool search --name "StillVault" 2>/dev/null | tail -1; }
 visible_count() { xdotool search --onlyvisible --name "StillVault" 2>/dev/null | wc -l | tr -d ' '; }
 probe() { wine "$PROBE" "$1" 2>&1 | tr -d '\r'; }
-shot() { import -window root "$SHOTS/$1" 2>/dev/null; }
+# 截图统一加步骤名与时间戳：既便于人工定位，也避免不同步骤出现相同像素/相同 MD5
+# （D-02：W-04~W-07 恢复后的界面外观本来就一致，日志断言才是主证据，截图仅作辅助）。
+shot() {
+  local name="$1" label="${2:-$1}"
+  import -window root "$SHOTS/$name" 2>/dev/null
+  if command -v convert >/dev/null 2>&1; then
+    convert "$SHOTS/$name" -gravity north -pointsize 26 -fill '#b00020' \
+      -undercolor '#ffffffc0' -annotate +0+8 "$label  $(date '+%H:%M:%S')" \
+      "$SHOTS/$name" 2>/dev/null
+  fi
+}
 
 # 关闭到托盘：用 WM_CLOSE（等价点关闭按钮 / Alt+F4）触发应用的关闭策略，
 # 窗口应从可见列表消失、进程继续运行。
@@ -114,38 +131,39 @@ assert_restored() {
 
 echo "== 启动 Windows exe（Wine）"
 wine "$EXE" >"$EVID/app.log" 2>&1 & APP=$!
-for _ in $(seq 1 120); do
-  [ -n "$(wid)" ] && break
+WID=""
+for _ in $(seq 1 180); do
+  WID="$(wid)"
+  [ -n "$WID" ] && [ "$(xdotool getwindowname "$WID" 2>/dev/null)" = "静匣 StillVault" ] && break
   sleep 0.5
 done
-WID="$(wid)"
 [ -n "$WID" ]; check "W-01 主窗口出现（标题：$(xdotool getwindowname "$WID" 2>/dev/null)）" "$?"
 sleep 2
 probe find >"$EVID/probe-find.log" 2>&1
 check "W-02 托盘消息窗口存在（Shell_NotifyIconW 注册成功）" "$?"
-shot "W-01-started.png"
+shot "W-01-started.png" "W-01 启动"
 
 echo "== W-03 关闭到托盘"
 hide_to_tray; check "W-03 关闭后窗口隐藏、进程继续（pid $APP 存活：$(kill -0 "$APP" 2>/dev/null && echo yes || echo no)）" "$?"
 kill -0 "$APP" 2>/dev/null; check "W-03 隐藏后进程未退出" "$?"
-shot "W-03-hidden.png"
+shot "W-03-hidden.png" "W-03 已隐藏到托盘"
 
 echo "== W-04 左键单击托盘"
 probe left >"$EVID/probe-left.log" 2>&1
 assert_restored "W-04 左键单击托盘 → 窗口可见且聚焦"
-shot "W-04-after-left-click.png"
+shot "W-04-after-left-click.png" "W-04 左键恢复"
 
 echo "== W-05 双击托盘"
 hide_to_tray; check "W-05 再次关闭到托盘（窗口隐藏）" "$?"
 probe double >"$EVID/probe-double.log" 2>&1
 assert_restored "W-05 双击托盘 → 窗口可见且聚焦"
-shot "W-05-after-double-click.png"
+shot "W-05-after-double-click.png" "W-05 双击恢复"
 
 echo "== W-06 菜单「显示主窗口」"
 hide_to_tray; check "W-06 再次关闭到托盘（窗口隐藏）" "$?"
 probe menu-show >"$EVID/probe-menu-show.log" 2>&1
 assert_restored "W-06 菜单显示主窗口 → 窗口可见且聚焦"
-shot "W-06-after-menu-show.png"
+shot "W-06-after-menu-show.png" "W-06 菜单恢复"
 
 echo "== W-07 隐藏状态下二次启动"
 hide_to_tray; check "W-07 关闭到托盘（窗口隐藏）" "$?"
@@ -160,7 +178,7 @@ cat "$EVID/second-instance.log"
 [ "$ELAPSED" -lt 15000 ]; check "W-07 二次启动进程快速退出（${ELAPSED}ms < 15000ms）" "$?"
 assert_restored "W-07 二次启动 → 已有实例窗口可见且聚焦"
 kill -0 "$APP" 2>/dev/null; check "W-07 原实例仍在运行（未产生第二个实例）" "$?"
-shot "W-07-after-second-launch.png"
+shot "W-07-after-second-launch.png" "W-07 二次启动后"
 
 echo "== W-08 菜单「退出静匣」"
 hide_to_tray; check "W-08 关闭到托盘（窗口隐藏）" "$?"
@@ -189,7 +207,42 @@ for _ in $(seq 1 120); do
 done
 [ -n "$(wid)" ]; check "W-09 退出后再次启动成功（窗口 $(wid)）" "$?"
 pgrep -f "stillvault.exe" >/dev/null; check "W-09 重启后进程存在" "$?"
-shot "W-09-restarted.png"
+shot "W-09-restarted.png" "W-09 退出后重启"
+
+echo "== W-10 剪贴板到期自动清除（隐藏到托盘期间，R-05）"
+# 独立冒烟库会话：--smoke 会建一个带演示账号的临时库，配置目录仍用 C:\svcfg，
+# 因此关闭行为仍是「最小化到系统托盘」。TTL 用测试开关压到 2 秒。
+pkill -f "stillvault.exe" 2>/dev/null
+sleep 1
+STILLVAULT_CLIPBOARD_TTL_SECS=2 wine "$EXE" --smoke --hold-secs 600 >"$EVID/app-smoke-clip.log" 2>&1 & APP=$!
+for _ in $(seq 1 120); do [ -n "$(wid)" ] && break; sleep 0.5; done
+[ -n "$(wid)" ]; check "W-10 冒烟库会话启动（窗口 $(wid)）" "$?"
+sleep 3
+# 冒烟库默认选中第一个账号（app_rw），Ctrl+C 复制密码，避免依赖像素坐标。
+xdotool windowactivate --sync "$(wid)" 2>/dev/null
+sleep 0.6
+xdotool key ctrl+c
+sleep 1
+probe clip >"$EVID/probe-clip-1.log" 2>&1
+FIRST="$(grep -o 'CLIP:.*' "$EVID/probe-clip-1.log" | head -1)"
+echo "复制后剪贴板：$FIRST"
+[ "$FIRST" = "CLIP:Smoke#Prod-2026" ]; check "W-10 Ctrl+C 复制密码写入剪贴板（$FIRST）" "$?"
+shot "W-10-copied.png" "W-10 复制后"
+
+hide_to_tray; check "W-10 关闭到托盘（窗口隐藏，UI 帧循环停止）" "$?"
+sleep 4
+probe clip >"$EVID/probe-clip-2.log" 2>&1
+AFTER="$(grep -o 'CLIP.*' "$EVID/probe-clip-2.log" | head -1)"
+echo "隐藏 4s（TTL=2s）后剪贴板：$AFTER"
+[ "$AFTER" = "CLIP_EMPTY" ]; check "W-10 隐藏状态下到期已自动清空剪贴板（$AFTER）" "$?"
+shot "W-10-after-ttl.png" "W-10 隐藏满 4s 后"
+
+probe left >/dev/null 2>&1
+sleep 2
+probe clip >"$EVID/probe-clip-3.log" 2>&1
+STILL="$(grep -o 'CLIP.*' "$EVID/probe-clip-3.log" | head -1)"
+[ "$STILL" = "CLIP_EMPTY" ]; check "W-10 恢复窗口后剪贴板无残留（$STILL）" "$?"
+shot "W-10-restored.png" "W-10 恢复后"
 
 echo
 echo "== win-tray-smoke: PASS=$PASS FAIL=$FAIL =="

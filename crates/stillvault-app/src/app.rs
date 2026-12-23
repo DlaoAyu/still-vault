@@ -17,6 +17,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::behavior::session_event_locks;
+use crate::clipwatch::{ClipEvent, ClipboardTimer};
 use crate::config::{AppConfig, Args};
 use crate::icons::{paint, Icon};
 use crate::platform;
@@ -440,7 +441,8 @@ pub struct App {
     pub change_pw: ChangePwState,
     pub revealed: Option<RevealState>,
     pub clipboard: Option<ClipboardGuard>,
-    pub clipboard_expired_handled: bool,
+    /// 1.0.5（R-05）：与 UI 无关的剪贴板到期清除线程。
+    pub clip_timer: ClipboardTimer,
     pub toasts: Vec<Toast>,
     pub last_activity_at: Instant,
     pub last_frame: Instant,
@@ -548,7 +550,7 @@ impl App {
             change_pw: ChangePwState::default(),
             revealed: None,
             clipboard: None,
-            clipboard_expired_handled: false,
+            clip_timer: ClipboardTimer::new(),
             toasts: Vec::new(),
             last_activity_at: Instant::now(),
             last_frame: Instant::now(),
@@ -742,6 +744,12 @@ impl App {
     }
 
     pub fn clipboard_seconds(&self) -> u32 {
+        // 测试开关：GUI/Wine 回归用短 TTL 验证「到期即清」，不影响正式配置。
+        if let Ok(v) = std::env::var("STILLVAULT_CLIPBOARD_TTL_SECS") {
+            if let Ok(seconds) = v.trim().parse::<u32>() {
+                return seconds;
+            }
+        }
         self.vault()
             .map(|v| v.settings.clipboard_seconds)
             .unwrap_or(20)
@@ -905,8 +913,8 @@ impl App {
             return;
         }
         let _ = platform::clear_clipboard();
+        self.clip_timer.clear_now();
         self.clipboard = None;
-        self.clipboard_expired_handled = false;
         self.clear_reveal();
         wipe(&mut self.unlock.password);
         wipe(&mut self.init.password);
@@ -1146,13 +1154,11 @@ impl App {
                     return;
                 }
                 let seconds = self.clipboard_seconds();
-                self.clipboard = Some(ClipboardGuard::new(
-                    ClipLabel::Password,
-                    &pw,
-                    seconds,
-                    platform::now_ms(),
-                ));
-                self.clipboard_expired_handled = false;
+                let guard =
+                    ClipboardGuard::new(ClipLabel::Password, &pw, seconds, platform::now_ms());
+                // 1.0.5（R-05）：到期清除交给独立线程，与 UI 是否重绘无关。
+                self.clip_timer.arm(guard.digest, seconds, platform::now_ms());
+                self.clipboard = Some(guard);
                 if seconds == 0 {
                     self.add_toast(
                         "密码已复制。已关闭自动清除，请使用后立即手动清理剪贴板。",
@@ -1182,13 +1188,9 @@ impl App {
             return;
         }
         let seconds = self.clipboard_seconds();
-        self.clipboard = Some(ClipboardGuard::new(
-            ClipLabel::Username,
-            &username,
-            seconds,
-            platform::now_ms(),
-        ));
-        self.clipboard_expired_handled = false;
+        let guard = ClipboardGuard::new(ClipLabel::Username, &username, seconds, platform::now_ms());
+        self.clip_timer.arm(guard.digest, seconds, platform::now_ms());
+        self.clipboard = Some(guard);
         if seconds == 0 {
             self.add_toast("用户名已复制。剪贴板自动清除已关闭。", ToastKind::Danger);
         } else {
@@ -1212,8 +1214,9 @@ impl App {
             return;
         }
         let seconds = self.clipboard_seconds();
-        self.clipboard = Some(ClipboardGuard::new(label, &text, seconds, platform::now_ms()));
-        self.clipboard_expired_handled = false;
+        let guard = ClipboardGuard::new(label, &text, seconds, platform::now_ms());
+        self.clip_timer.arm(guard.digest, seconds, platform::now_ms());
+        self.clipboard = Some(guard);
         if seconds == 0 {
             self.add_toast(
                 format!("{}已复制。剪贴板自动清除已关闭，请使用后手动清理。", what),
@@ -1368,24 +1371,15 @@ impl App {
             self.clear_reveal();
         }
 
-        // 剪贴板倒计时
+        // 剪贴板倒计时：真正的清除在 clipwatch 线程里完成（隐藏到托盘也照常计时），
+        // 这里只接收结果做 Toast，并把过期的守卫从 UI 上撤掉。
+        for ev in self.clip_timer.poll_events() {
+            if ev == ClipEvent::Cleared {
+                self.add_toast("剪贴板已清除", ToastKind::Info);
+            }
+        }
         if let Some(guard) = &self.clipboard {
-            let now_ms = platform::now_ms();
-            if guard.is_expired(now_ms) && !self.clipboard_expired_handled {
-                self.clipboard_expired_handled = true;
-                let digest = guard.digest;
-                let matched = platform::clipboard_get_text()
-                    .map(|t| {
-                        let d: [u8; 32] = Sha256::digest(t.as_bytes()).into();
-                        d == digest
-                    })
-                    .unwrap_or(false);
-                if matched {
-                    match platform::clear_clipboard() {
-                        Ok(()) => self.add_toast("剪贴板已清除", ToastKind::Info),
-                        Err(e) => self.add_toast(format!("清除剪贴板失败：{}", e), ToastKind::Danger),
-                    }
-                }
+            if guard.is_expired(platform::now_ms()) {
                 self.clipboard = None;
             }
         }
@@ -1935,6 +1929,8 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         let _ = platform::clear_clipboard();
+        // 退出时取消计时线程的等待，随 App 一起结束。
+        self.clip_timer.cancel();
         self.clear_reveal();
         wipe(&mut self.unlock.password);
         wipe(&mut self.init.password);

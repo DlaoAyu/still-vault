@@ -6,6 +6,7 @@
 
 mod app;
 mod behavior;
+mod clipwatch;
 mod config;
 mod icons;
 mod instance;

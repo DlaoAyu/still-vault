@@ -53,7 +53,7 @@ command: mousemove
 command: click
 command: mousemove
 command: click
-PASS B-14 切换环境后库文件已改写（97558d1e → 92864084）
+PASS B-14 切换环境后库文件已改写（f407c504 → b40a05b9）
 command: key
 PASS 主流程 Ctrl+C 复制密码（Smoke#Prod-2026）
 ========================

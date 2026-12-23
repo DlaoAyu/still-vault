@@ -75,17 +75,19 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                             card(ui, "加密实现", |ui| {
                                 let kdf = app.unlocked.as_ref().map(|u| u.kdf.clone());
                                 if let Some(kdf) = kdf {
-                                    widgets::kv_row(
-                                        ui,
-                                        "密钥派生",
-                                        &format!(
-                                            "Argon2id（m={} MiB，t={}，p={}，盐 {} 字节）",
-                                            kdf.m_cost_kib / 1024,
-                                            kdf.t_cost,
-                                            kdf.p_cost,
-                                            kdf.salt.len()
-                                        ),
+                                    // 显示的是「当前库」实际参数：正式库默认 64 MiB / t=12，
+                                    // --smoke 临时库用快速参数（8 MiB / t=1），这里显式标注避免混淆。
+                                    let mut params = format!(
+                                        "Argon2id（m={} MiB，t={}，p={}，盐 {} 字节）",
+                                        kdf.m_cost_kib / 1024,
+                                        kdf.t_cost,
+                                        kdf.p_cost,
+                                        kdf.salt.len()
                                     );
+                                    if app.smoke {
+                                        params.push_str("；冒烟临时库使用快速参数，正式库默认 64 MiB / t=12");
+                                    }
+                                    widgets::kv_row(ui, "密钥派生", &params);
                                 }
                                 widgets::kv_row(ui, "库载荷", "AES-256-GCM，随机 96-bit nonce，头部作为 AAD");
                                 widgets::kv_row(ui, "数据密钥", "随机 256-bit DEK，由主密码派生的 KEK 包裹");
