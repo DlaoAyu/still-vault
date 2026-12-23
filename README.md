@@ -1,3 +1,6 @@
+# still-vault
+Offline, local-only password vault for Windows
+
 # 静匣 StillVault 1.0.4
 
 完全离线、只在本机运行的 Windows 桌面密码管理器。按「系统 → 环境 → 账号」三级模型组织凭据，所有内容用一个加密库文件保存；没有账号体系、没有云端、没有遥测、没有自动更新。
