@@ -1,0 +1,56 @@
+== 库目录 /home/trae/StillVault（测试库 /tmp/qa-home/StillVault）==
+total 64
+drwxr-xr-x 3 trae trae 4096 12月 23 13:06 .
+drwxr-xr-x 4 trae trae 4096 12月 23 12:28 ..
+drwxr-xr-x 2 trae trae 4096 12月 23 12:49 Backups
+-rw------- 1 trae trae 2686 12月 23 13:06 vault.svvault
+-rw------- 1 trae trae 2857 12月 23 13:06 vault.svvault.bak1
+-rw------- 1 trae trae   67 12月 23 13:06 vault.svvault.bak1.meta
+-rw------- 1 trae trae 2686 12月 23 13:05 vault.svvault.bak2
+-rw------- 1 trae trae   58 12月 23 13:05 vault.svvault.bak2.meta
+-rw------- 1 trae trae 2686 12月 23 13:03 vault.svvault.bak3
+-rw------- 1 trae trae   70 12月 23 13:03 vault.svvault.bak3.meta
+-rw------- 1 trae trae 2686 12月 23 12:56 vault.svvault.bak4
+-rw------- 1 trae trae   64 12月 23 12:56 vault.svvault.bak4.meta
+-rw------- 1 trae trae 2686 12月 23 12:51 vault.svvault.bak5
+-rw------- 1 trae trae   67 12月 23 12:51 vault.svvault.bak5.meta
+-rw------- 1 trae trae 2686 12月 23 12:52 vault.svvault.corrupt-1798001547
+-rw-r--r-- 1 trae trae   10 12月 23 13:04 vault.svvault.lock
+
+== Backups 目录 ==
+total 12
+drwxr-xr-x 2 trae trae 4096 12月 23 12:49 .
+drwxr-xr-x 3 trae trae 4096 12月 23 13:06 ..
+-rw------- 1 trae trae 2686 12月 23 12:49 vault-2026-12-23-1232.svbak
+
+== 当前库条目（dump_vault）==
+total 64
+drwxr-xr-x 3 trae trae 4096 12月 23 13:06 .
+drwxr-xr-x 4 trae trae 4096 12月 23 12:28 ..
+drwxr-xr-x 2 trae trae 4096 12月 23 12:49 Backups
+-rw------- 1 trae trae 2686 12月 23 13:06 vault.svvault
+-rw------- 1 trae trae 2857 12月 23 13:06 vault.svvault.bak1
+-rw------- 1 trae trae   67 12月 23 13:06 vault.svvault.bak1.meta
+-rw------- 1 trae trae 2686 12月 23 13:05 vault.svvault.bak2
+-rw------- 1 trae trae   58 12月 23 13:05 vault.svvault.bak2.meta
+-rw------- 1 trae trae 2686 12月 23 13:03 vault.svvault.bak3
+-rw------- 1 trae trae   70 12月 23 13:03 vault.svvault.bak3.meta
+-rw------- 1 trae trae 2686 12月 23 12:56 vault.svvault.bak4
+-rw------- 1 trae trae   64 12月 23 12:56 vault.svvault.bak4.meta
+-rw------- 1 trae trae 2686 12月 23 12:51 vault.svvault.bak5
+-rw------- 1 trae trae   67 12月 23 12:51 vault.svvault.bak5.meta
+-rw------- 1 trae trae 2686 12月 23 12:52 vault.svvault.corrupt-1798001547
+-rw-r--r-- 1 trae trae   10 12月 23 13:04 vault.svvault.lock
+
+== 当前库内容（dump_vault，主密码已改为 Qa-Master-Pass-2026-New!）==
+vault=我的密码库 systems=3
+[系统] OrderDB MySQL (数据库)
+  [环境] 生产 host=db.internal:3306
+    [账号] user=app_rw2 pw=123456 url= port=None strength=0
+[系统] 订单库 MySQL (其他)
+  [环境] 测试 host=
+    [账号] user=qa_reader pw=Qa-Reader-2026! url=10.0.1.11 port=Some(3306) strength=3
+    [账号] user=app_rw pw=Conflict-Pass-1! url=10.0.1.12 port=Some(3306) strength=4
+[系统] 接入网关 (其他)
+  [环境] 生产 host=
+    [账号] user=gw_admin pw=Gw-Admin-2026! url=gw.internal port=Some(443) strength=3

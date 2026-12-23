@@ -1,0 +1,23 @@
+
+7-Zip 25.01 (x64) : Copyright (c) 1999-2025 Igor Pavlov : 2025-08-03
+ 64-bit locale=zh_CN.UTF-8 Threads:240 OPEN_MAX:1048576, ASM
+
+Scanning the drive for archives:
+1 file, 1818198 bytes (1776 KiB)
+
+Extracting archive: /home/trae/vault-project/dist/StillVault-Setup-1.0.0-x64.exe
+--
+Path = /home/trae/vault-project/dist/StillVault-Setup-1.0.0-x64.exe
+Type = Nsis
+Physical Size = 1818198
+Method = LZMA:25
+Solid = +
+Headers Size = 21822
+Embedded Stub Size = 117760
+SubType = NSIS-3 Unicode BadCmd=13
+
+Everything is Ok
+
+Files: 4
+Size:       3927934
+Compressed: 1818198

@@ -1,0 +1,2 @@
+160c6c29364cb21eb816a46fec75672a95421e8411caed8089c5463e87b568b6  dist/StillVault-1.0.0-x64-portable.zip
+a0cc69bf94d2c25877eb29559253a22ca62fe0c51a84e5c2de4de1cef44ddcbd  dist/StillVault-Setup-1.0.0-x64.exe

@@ -1,0 +1,21 @@
+Windows 产物 Wine 冒烟记录（非真机）
+环境：Debian 13 + wine 10.0（wine64 前缀 /home/trae/wineprefix），Xvfb :78，无 Windows 真机
+说明：Wine 不是 Windows，DPI、字体、剪贴板历史、锁屏事件、安装卸载等结论一律不成立。
+
+1) 便携包 StillVault-1.0.0-x64-portable.zip
+   解压后目录：stillvault.exe(3.68 MiB)、离线说明.txt
+   命令：wine stillvault.exe --smoke
+   结果：退出码 0，输出 "SMOKE first_frame_ms=281"
+   遗留：C:\users\trae\AppData\Roaming\StillVault\config.json 指向
+         C:\users\trae\AppData\Local\Temp\stillvault-smoke-32-1816...\vault.svvault
+         该临时目录与库文件未被清理（Bug B-06）
+
+2) NSIS 安装包 StillVault-Setup-1.0.0-x64.exe
+   命令：wine StillVault-Setup-1.0.0-x64.exe /S
+   结果：失败，日志含 "failed to load C:\windows\syswow64\ntdll.dll"
+   原因：容器未提供可用的 32 位 WoW64 运行环境（安装器为 32 位 NSIS）
+   结论：安装/卸载流程 —— 未验证（环境限制）
+
+3) 安装包载荷完整性（静态）
+   7z 提取安装包内 stillvault.exe，SHA-256 与便携包内 stillvault.exe 完全一致
+   结论：两个分发产物的程序本体一致（通过）

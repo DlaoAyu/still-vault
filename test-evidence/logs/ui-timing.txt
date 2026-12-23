@@ -1,0 +1,14 @@
+== Linux 冷启动（release 构建，Xvfb :78 + llvmpipe 软件渲染，5 vCPU 容器）==
+SMOKE first_frame_ms=47
+SMOKE first_frame_ms=41
+SMOKE first_frame_ms=44
+（另一轮：44 / 47 / 61）
+
+窗口出现耗时（xwininfo 轮询，从 exec 到窗口映射）：138 ms
+
+== 内存（/proc/<pid>/status VmRSS，Linux，含软件渲染开销）==
+锁屏/空闲（2000 账号大库，未解锁）：166756 kB ≈ 162.9 MB
+已解锁空闲（500 系统 / 2000 账号，库 1172 KiB）：178832 kB ≈ 174.6 MB
+
+注意：以上为 Linux RSS，不等于 Windows “私有工作集”口径；
+PRD PF-02 的 80 MB 空闲内存预算未在 Windows 真机验证。

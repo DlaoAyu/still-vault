@@ -1,0 +1,2 @@
+wine: created the configuration directory '/home/trae/wineprefix'
+wine: failed to open L"C:\\windows\\syswow64\\rundll32.exe": c0000135

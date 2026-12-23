@@ -1,0 +1,18 @@
+[package]
+name = "stv-qa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+stillvault-core = { path = "/home/trae/vault-project/crates/stillvault-core" }
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
+
+[[bin]]
+name = "make_big_vault"
+path = "src/bin/make_big_vault.rs"
+
+[dev-dependencies]
+encoding_rs = "0.8"
+sha2 = "0.10"
