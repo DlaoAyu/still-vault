@@ -633,29 +633,35 @@ fn do_import(app: &mut App) {
     };
     let _ = doc;
     let now = stillvault_core::model::now_unix();
-    let result = {
-        let Some(u) = app.unlocked.as_mut() else {
-            app.import.error = "库未解锁".into();
-            return;
-        };
-        apply(&mut u.vault, &u.dek, plan, &options, now)
-    };
-    match result {
-        Ok(res) => {
-            let saved = app.save_vault("导入 CSV 前备份");
+    // R-01：导入结果先写进副本，落盘成功后才提交内存。
+    let mut applied: Option<ImportResult> = None;
+    let mut failure: Option<String> = None;
+    let ok = app.commit_update("导入 CSV 前备份", |u| {
+        match apply(&mut u.vault, &u.dek, plan, &options, now) {
+            Ok(res) => {
+                applied = Some(res);
+                Ok(())
+            }
+            Err(e) => {
+                failure = Some(format!("导入失败：{}", e));
+                Err(e)
+            }
+        }
+    });
+    match (ok, applied, failure) {
+        (true, Some(res), _) => {
             app.import.result = Some(res);
             app.import.step = 6;
             app.import.doc = None;
             app.import.plan = None;
-            if saved {
-                app.add_toast("CSV 导入完成", ToastKind::Success);
-            } else {
-                app.import.error = "库文件写入失败，请检查磁盘空间/权限后重试".into();
-            }
+            app.add_toast("CSV 导入完成", ToastKind::Success);
         }
-        Err(e) => {
+        (_, _, Some(msg)) => {
             app.import.step = 4;
-            app.import.error = format!("导入失败：{}", e);
+            app.import.error = msg;
+        }
+        _ => {
+            app.import.error = "库文件写入失败，导入未应用，请检查磁盘空间/权限后重试".into();
         }
     }
 }

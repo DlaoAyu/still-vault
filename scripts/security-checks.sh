@@ -10,7 +10,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="${1:-$ROOT/target/debug/stillvault}"
-EVID="$ROOT/test-evidence/retest-1.0.2"
+EVID="${STILLVAULT_EVID:-$ROOT/test-evidence/retest-1.0.3}"
 LOGS="$EVID/logs"
 mkdir -p "$LOGS"
 exec > >(tee -a "$LOGS/security-checks.log") 2>&1

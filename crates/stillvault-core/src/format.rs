@@ -318,6 +318,20 @@ impl UnlockedVault {
             &self.verifier,
         )
     }
+
+    /// 复制一份候选副本（库内容 + DEK + 头部参数），供写事务在副本上改。
+    ///
+    /// 副本与原值共用同一 DEK，因此加密结果与原值一致，可在写成功后整体提交。
+    pub fn candidate(&self) -> UnlockedVault {
+        UnlockedVault {
+            vault: self.vault.clone(),
+            dek: self.dek.clone(),
+            kdf: self.kdf.clone(),
+            wrap_nonce: self.wrap_nonce,
+            wrapped_dek: self.wrapped_dek.clone(),
+            verifier: self.verifier,
+        }
+    }
 }
 
 /// 修改主密码：保留 DEK，重新用新密码包裹，只重写容器头与载荷 nonce。

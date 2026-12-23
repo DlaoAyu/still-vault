@@ -1,0 +1,34 @@
+# S-05 源码清单（Zeroizing / zeroize / wipe 使用位置）
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:17:use zeroize::Zeroizing;
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:1800:pub fn wipe(s: &mut String) {
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:1973:    /// S-05：DEK 由 Zeroizing 持有；显式 wipe 会清空字符串。
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:1978:        let dek: &Zeroizing<[u8; stillvault_core::crypto::KEY_LEN]> = &u.dek;
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:1979:        assert_eq!(dek.len(), 32, "DEK 应为 32 字节并由 Zeroizing 包裹");
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:323:    pub password: Zeroizing<String>,
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:864:        let mut password = Zeroizing::new(password);
+/home/trae/vault-project/crates/stillvault-app/src/app.rs:991:                        let mut pw = Zeroizing::new(password);
+/home/trae/vault-project/crates/stillvault-app/src/screens/auth.rs:823:    let mut old = zeroize::Zeroizing::new(old);
+/home/trae/vault-project/crates/stillvault-app/src/screens/auth.rs:824:    let mut new = zeroize::Zeroizing::new(new);
+/home/trae/vault-project/crates/stillvault-app/src/screens/settings.rs:439:fn wipe_state(app: &mut App) {
+/home/trae/vault-project/crates/stillvault-core/src/backup.rs:37:    pub dek: Zeroizing<[u8; KEY_LEN]>,
+/home/trae/vault-project/crates/stillvault-core/src/backup.rs:5:use zeroize::Zeroizing;
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:101:pub fn derive_kek(password: &str, params: &KdfParams) -> Result<Zeroizing<[u8; KEY_LEN]>> {
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:111:    let mut key = Zeroizing::new([0u8; KEY_LEN]);
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:119:pub fn subkey(dek: &[u8; KEY_LEN], info: &[u8]) -> Zeroizing<[u8; KEY_LEN]> {
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:121:    let mut out = Zeroizing::new([0u8; KEY_LEN]);
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:196:) -> Result<Zeroizing<[u8; KEY_LEN]>> {
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:201:    let mut key = Zeroizing::new([0u8; KEY_LEN]);
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:266:        let dek = Zeroizing::new(random_array::<KEY_LEN>().unwrap());
+/home/trae/vault-project/crates/stillvault-core/src/crypto.rs:7:use zeroize::Zeroizing;
+/home/trae/vault-project/crates/stillvault-core/src/format.rs:1:use zeroize::Zeroizing;
+/home/trae/vault-project/crates/stillvault-core/src/format.rs:272:    let dek = Zeroizing::new(random_array::<KEY_LEN>()?);
+/home/trae/vault-project/crates/stillvault-core/src/format.rs:30:    pub dek: Zeroizing<[u8; KEY_LEN]>,
+/home/trae/vault-project/crates/stillvault-core/src/import.rs:108:    pub password: Zeroizing<String>,
+/home/trae/vault-project/crates/stillvault-core/src/import.rs:4:use zeroize::Zeroizing;
+/home/trae/vault-project/crates/stillvault-core/src/import.rs:513:            password: Zeroizing::new(password),
+/home/trae/vault-project/crates/stillvault-core/src/secrets.rs:107:) -> Result<Zeroizing<String>> {
+/home/trae/vault-project/crates/stillvault-core/src/secrets.rs:116:    let mut plain = Zeroizing::new(aead_open(
+/home/trae/vault-project/crates/stillvault-core/src/secrets.rs:125:    // 立即清空字节缓冲；返回的字符串由 Zeroizing 托管。
+/home/trae/vault-project/crates/stillvault-core/src/secrets.rs:127:    Ok(Zeroizing::new(text))
+/home/trae/vault-project/crates/stillvault-core/src/secrets.rs:147:    fn password_roundtrip_and_zeroize() {
+/home/trae/vault-project/crates/stillvault-core/src/secrets.rs:5:use zeroize::Zeroizing;

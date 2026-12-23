@@ -98,33 +98,40 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                             let now = now_unix();
                             let mut dup = false;
                             let is_new = edit.is_none();
-                            if let Some(u) = app.unlocked.as_mut() {
+                            let name_s = trimmed.to_string();
+                            let notes_s = notes.clone();
+                            let kind_v = *kind;
+                            // R-01：先在副本上修改并落盘，写成功后才提交内存与选中项。
+                            let saved = app.commit_update("保存系统", |u| {
                                 if let Some(existing) = u.vault.find_system_mut(id) {
-                                    existing.name = trimmed.to_string();
-                                    existing.system_type = *kind;
-                                    existing.notes = notes.clone();
+                                    existing.name = name_s.clone();
+                                    existing.system_type = kind_v;
+                                    existing.notes = notes_s.clone();
                                     existing.updated_at = now;
                                 } else {
+                                    let order = u.vault.next_system_order();
                                     u.vault.systems.push(System {
                                         id,
-                                        name: trimmed.to_string(),
-                                        system_type: *kind,
-                                        notes: notes.clone(),
-                                        sort_order: u.vault.next_system_order(),
+                                        name: name_s.clone(),
+                                        system_type: kind_v,
+                                        notes: notes_s.clone(),
+                                        sort_order: order,
                                         created_at: now,
                                         updated_at: now,
                                         environments: Vec::new(),
                                     });
                                 }
-                                dup = u.vault.duplicate_system_name(trimmed, Some(id));
-                                app.selection.system = Some(id);
-                            }
-                            if is_new {
-                                // 新建系统后重置选择，避免详情面板残留上一系统的账号。
-                                app.selection.reset_for_new_system(id);
-                                app.clear_reveal();
-                            }
-                            if app.save_vault("保存系统") {
+                                dup = u.vault.duplicate_system_name(&name_s, Some(id));
+                                Ok(())
+                            });
+                            if saved {
+                                if is_new {
+                                    // 新建系统后重置选择，避免详情面板残留上一系统的账号。
+                                    app.selection.reset_for_new_system(id);
+                                    app.clear_reveal();
+                                } else {
+                                    app.selection.system = Some(id);
+                                }
                                 app.add_toast(
                                     if dup {
                                         "系统已保存。注意：存在同名系统，请确认没有建错。"
@@ -233,12 +240,17 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 *error = format!("同一系统下已存在名为「{}」的环境", trimmed);
                             } else {
                                 let id = edit.unwrap_or_else(Uuid::new_v4);
-                                if let Some(u) = app.unlocked.as_mut() {
+                                let name_s = trimmed.to_string();
+                                let host_s = host.clone();
+                                let notes_s = notes.clone();
+                                let preset_v = *preset;
+                                // R-01：副本上修改 → 落盘成功 → 再提交内存与选中项。
+                                let saved = app.commit_update("保存环境", |u| {
                                     if let Some(existing) = u.vault.find_environment_mut(id) {
-                                        existing.name = trimmed.to_string();
-                                        existing.preset = *preset;
-                                        existing.host = host.clone();
-                                        existing.notes = notes.clone();
+                                        existing.name = name_s.clone();
+                                        existing.preset = preset_v;
+                                        existing.host = host_s.clone();
+                                        existing.notes = notes_s.clone();
                                     } else if let Some(sys) = u.vault.find_system_mut(*system_id) {
                                         let order = sys
                                             .environments
@@ -249,18 +261,19 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                             + 1;
                                         sys.environments.push(Environment {
                                             id,
-                                            name: trimmed.to_string(),
-                                            preset: *preset,
-                                            host: host.clone(),
-                                            notes: notes.clone(),
+                                            name: name_s.clone(),
+                                            preset: preset_v,
+                                            host: host_s.clone(),
+                                            notes: notes_s.clone(),
                                             sort_order: order,
                                             accounts: Vec::new(),
                                         });
                                     }
+                                    Ok(())
+                                });
+                                if saved {
                                     app.selection.env = Some(id);
                                     app.selection.account = None;
-                                }
-                                if app.save_vault("保存环境") {
                                     app.add_toast("环境已保存", ToastKind::Success);
                                     keep = false;
                                 }
@@ -409,53 +422,53 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 *error = p.to_string();
                             } else {
                                 let id = edit.unwrap_or_else(Uuid::new_v4);
-                                'save: {
-                                    let Some(u) = app.unlocked.as_mut() else {
-                                        *error = "库未初始化".into();
-                                        break 'save;
-                                    };
+                                let pv = port_val.ok().flatten();
+                                let now = now_unix();
+                                let strength = estimate_strength(password);
+                                let user_s = username.trim().to_string();
+                                let role_s = role.trim().to_string();
+                                let url_s = url.trim().to_string();
+                                let notes_s = notes.clone();
+                                // R-01：密码先加密进副本，落盘成功后才提交内存与选中项。
+                                let saved = app.commit_update("保存账号", |u| {
                                     let dek = *u.dek;
-                                    let sealed = match stillvault_core::secrets::seal_password(&dek, id, password) {
-                                        Ok(s) => s,
-                                        Err(e) => {
-                                            *error = format!("加密密码失败：{}", e);
-                                            break 'save;
-                                        }
-                                    };
-                                    let pv = port_val.ok().flatten();
-                                    let now = now_unix();
-                                    let strength = estimate_strength(password);
+                                    let sealed = stillvault_core::secrets::seal_password(
+                                        &dek, id, password,
+                                    )?;
                                     if let Some(existing) = u.vault.find_account_mut(id) {
-                                        existing.username = username.trim().to_string();
-                                        existing.role = role.trim().to_string();
+                                        existing.username = user_s.clone();
+                                        existing.role = role_s.clone();
                                         existing.password = sealed;
-                                        existing.url = url.trim().to_string();
+                                        existing.url = url_s.clone();
                                         existing.port = pv;
-                                        existing.notes = notes.clone();
+                                        existing.notes = notes_s.clone();
                                         existing.strength = strength;
                                         existing.password_updated_at = now;
                                         existing.updated_at = now;
                                     } else if let Some(env) = u.vault.find_environment_mut(*env_id) {
                                         env.accounts.push(Account {
                                             id,
-                                            username: username.trim().to_string(),
-                                            role: role.trim().to_string(),
+                                            username: user_s.clone(),
+                                            role: role_s.clone(),
                                             password: sealed,
-                                            url: url.trim().to_string(),
+                                            url: url_s.clone(),
                                             port: pv,
-                                            notes: notes.clone(),
+                                            notes: notes_s.clone(),
                                             strength,
                                             password_updated_at: now,
                                             created_at: now,
                                             updated_at: now,
                                         });
                                     }
+                                    Ok(())
+                                });
+                                if saved {
                                     app.selection.account = Some(id);
                                     wipe(password);
-                                    if app.save_vault("保存账号") {
-                                        app.add_toast("账号已保存", ToastKind::Success);
-                                        keep = false;
-                                    }
+                                    app.add_toast("账号已保存", ToastKind::Success);
+                                    keep = false;
+                                } else {
+                                    *error = "写入库文件失败，库未做任何更改".into();
                                 }
                             }
                         }
@@ -503,13 +516,8 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let ok = typed.trim() == name.trim();
                     if widgets::button(ui, "永久删除", BtnKind::Danger, ok, 96.0).clicked() {
-                        if let Some(u) = app.unlocked.as_mut() {
-                            let _ = u.vault.remove_system(*id);
-                        }
-                        if app.save_vault("删除系统前备份") {
-                            app.add_toast("系统已删除，已自动生成快照备份", ToastKind::Success);
-                            app.selection.system = None;
-                            app.select_defaults();
+                        // R-01：先落盘成功再提交内存；失败时对话框保持打开、库与选中项不变。
+                        if app.delete_system_now(*id) {
                             keep = false;
                         }
                     }
@@ -540,14 +548,8 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(12.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if widgets::button(ui, "永久删除", BtnKind::Danger, true, 92.0).clicked() {
-                        if let Some(u) = app.unlocked.as_mut() {
-                            let _ = u.vault.remove_environment(*system_id, *id);
-                        }
-                        if app.save_vault("删除环境前备份") {
-                            app.add_toast("环境已删除，已自动生成快照备份", ToastKind::Success);
-                            app.selection.env = None;
-                            app.selection.account = None;
-                            app.ensure_selection_valid();
+                        // R-01：先落盘成功再提交内存；失败时对话框保持打开、库与选中项不变。
+                        if app.delete_env_now(*system_id, *id) {
                             keep = false;
                         }
                     }
@@ -626,10 +628,11 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(12.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if widgets::button(ui, "仍然关闭", BtnKind::Danger, true, 96.0).clicked() {
-                        if let Some(u) = app.unlocked.as_mut() {
-                            u.vault.settings.clipboard_seconds = *seconds;
-                        }
-                        if app.save_vault("修改剪贴板设置") {
+                        let secs = *seconds;
+                        if app.commit_update("修改剪贴板设置", |u| {
+                            u.vault.settings.clipboard_seconds = secs;
+                            Ok(())
+                        }) {
                             app.add_toast("已关闭剪贴板自动清除", ToastKind::Danger);
                             keep = false;
                         }

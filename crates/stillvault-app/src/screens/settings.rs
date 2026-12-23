@@ -235,12 +235,13 @@ fn render_lock_settings(app: &mut App, ui: &mut egui::Ui) {
     });
 
     if save {
-        if let Some(u) = app.unlocked.as_mut() {
+        // R-01：副本上修改并落盘成功后才提交内存。
+        if app.commit_update("修改安全设置", |u| {
             u.vault.settings.auto_lock_minutes = auto_lock;
             u.vault.settings.clipboard_seconds = clipboard;
             u.vault.settings.lock_on_minimize = lock_minimize;
-        }
-        if app.save_vault("修改安全设置") {
+            Ok(())
+        }) {
             app.add_toast("设置已保存", ToastKind::Success);
         }
     }
@@ -359,13 +360,11 @@ fn render_vault_info(app: &mut App, ui: &mut egui::Ui) {
                     let name = app.settings_name.trim().to_string();
                     if name.is_empty() || name.chars().count() > MAX_VAULT_NAME {
                         app.add_toast("名称必须为 1–64 个字符", ToastKind::Danger);
-                    } else {
-                        if let Some(u) = app.unlocked.as_mut() {
-                            u.vault.name = name;
-                        }
-                        if app.save_vault("重命名密码库") {
-                            app.add_toast("名称已保存", ToastKind::Success);
-                        }
+                    } else if app.commit_update("重命名密码库", |u| {
+                        u.vault.name = name;
+                        Ok(())
+                    }) {
+                        app.add_toast("名称已保存", ToastKind::Success);
                     }
                 }
                 ui.add_sized(

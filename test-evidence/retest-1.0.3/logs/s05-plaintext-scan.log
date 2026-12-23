@@ -1,0 +1,5 @@
+# S-05c 库文件明文扫描：/tmp/s05-vault-copy.bin
+命中 'Smoke-Test-Pass-2026'：0
+命中 'Smoke#Prod-2026'：0
+命中 'app_rw'：0
+命中 '订单库 MySQL'：0

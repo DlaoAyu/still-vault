@@ -154,14 +154,16 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
 }
 
 fn sort_systems_by_name(app: &mut App) {
-    let Some(u) = app.unlocked.as_mut() else { return };
-    u.vault
-        .systems
-        .sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    for (i, s) in u.vault.systems.iter_mut().enumerate() {
-        s.sort_order = i as i64 + 1;
-    }
-    if app.save_vault("重排系统顺序") {
+    // R-01：排序也在副本上完成，落盘成功后才提交内存。
+    if app.commit_update("重排系统顺序", |u| {
+        u.vault
+            .systems
+            .sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        for (i, s) in u.vault.systems.iter_mut().enumerate() {
+            s.sort_order = i as i64 + 1;
+        }
+        Ok(())
+    }) {
         app.add_toast("已按名称重新排序", ToastKind::Success);
     }
 }

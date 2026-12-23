@@ -1,0 +1,327 @@
+stillvault-app v1.0.3 (/home/trae/vault-project/crates/stillvault-app)
+arboard v3.7.0
+clipboard-win v5.5.0
+error-code v3.4.0
+log v0.4.35
+windows-sys v0.61.2
+windows-link v0.2.1
+chrono v0.4.46
+num-traits v0.2.19
+autocfg v1.5.2
+windows-link v0.2.1
+dirs v5.0.1
+dirs-sys v0.4.1
+option-ext v0.2.0
+windows-sys v0.48.0
+windows-targets v0.48.5
+windows_x86_64_gnu v0.48.5
+eframe v0.29.1
+ahash v0.8.17
+cfg-if v1.0.5
+once_cell v1.21.4
+zerocopy v0.8.66
+version_check v0.9.5
+document-features v0.2.12 (proc-macro)
+litrs v1.1.0
+egui v0.29.1
+ahash v0.8.17 [33m[2m(*)[39m[22m
+emath v0.29.1
+bytemuck v1.25.2
+bytemuck_derive v1.12.1 (proc-macro)
+proc-macro2 v1.0.107
+unicode-ident v1.0.27
+quote v1.0.47
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+syn v3.0.10
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+unicode-ident v1.0.27
+epaint v0.29.1
+ab_glyph v0.2.33
+ab_glyph_rasterizer v0.1.10
+owned_ttf_parser v0.25.3
+ttf-parser v0.25.1
+ahash v0.8.17 [33m[2m(*)[39m[22m
+bytemuck v1.25.2 [33m[2m(*)[39m[22m
+ecolor v0.29.1
+bytemuck v1.25.2 [33m[2m(*)[39m[22m
+emath v0.29.1 [33m[2m(*)[39m[22m
+emath v0.29.1 [33m[2m(*)[39m[22m
+epaint_default_fonts v0.29.1
+log v0.4.35
+nohash-hasher v0.2.0
+parking_lot v0.12.5
+lock_api v0.4.14
+scopeguard v1.2.0
+parking_lot_core v0.9.12
+cfg-if v1.0.5
+smallvec v1.16.7
+windows-link v0.2.1
+log v0.4.35
+nohash-hasher v0.2.0
+egui-winit v0.29.1
+ahash v0.8.17 [33m[2m(*)[39m[22m
+arboard v3.7.0 [33m[2m(*)[39m[22m
+egui v0.29.1 [33m[2m(*)[39m[22m
+log v0.4.35
+raw-window-handle v0.6.2
+web-time v1.1.0
+webbrowser v1.2.8
+log v0.4.35
+url v2.5.9
+form_urlencoded v1.2.3
+percent-encoding v2.3.2
+idna v1.1.0
+idna_adapter v1.2.2
+icu_normalizer v2.4.0
+icu_collections v2.4.0
+displaydoc v0.2.7 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+potential_utf v0.1.6
+zerovec v0.11.9
+yoke v0.8.4
+stable_deref_trait v1.2.1
+yoke-derive v0.8.4 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+synstructure v0.14.0
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+zerofrom v0.1.8
+zerofrom-derive v0.1.8 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+synstructure v0.14.0 [33m[2m(*)[39m[22m
+zerofrom v0.1.8 [33m[2m(*)[39m[22m
+zerovec-derive v0.11.7 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+utf8_iter v1.1.0
+utf_types v1.0.0
+yoke v0.8.4 [33m[2m(*)[39m[22m
+zerofrom v0.1.8 [33m[2m(*)[39m[22m
+zerovec v0.11.9 [33m[2m(*)[39m[22m
+icu_normalizer_data v2.4.0
+icu_provider v2.4.0
+displaydoc v0.2.7 (proc-macro) [33m[2m(*)[39m[22m
+icu_locale_core v2.4.0
+displaydoc v0.2.7 (proc-macro) [33m[2m(*)[39m[22m
+litemap v0.8.3
+tinystr v0.8.5
+displaydoc v0.2.7 (proc-macro) [33m[2m(*)[39m[22m
+zerovec v0.11.9 [33m[2m(*)[39m[22m
+writeable v0.6.4
+zerovec v0.11.9 [33m[2m(*)[39m[22m
+writeable v0.6.4
+yoke v0.8.4 [33m[2m(*)[39m[22m
+zerofrom v0.1.8 [33m[2m(*)[39m[22m
+zerotrie v0.2.5
+displaydoc v0.2.7 (proc-macro) [33m[2m(*)[39m[22m
+yoke v0.8.4 [33m[2m(*)[39m[22m
+zerofrom v0.1.8 [33m[2m(*)[39m[22m
+zerovec v0.11.9 [33m[2m(*)[39m[22m
+smallvec v1.16.7
+zerovec v0.11.9 [33m[2m(*)[39m[22m
+icu_properties v2.4.0
+displaydoc v0.2.7 (proc-macro) [33m[2m(*)[39m[22m
+icu_collections v2.4.0 [33m[2m(*)[39m[22m
+icu_locale_core v2.4.0 [33m[2m(*)[39m[22m
+icu_properties_data v2.4.0
+icu_provider v2.4.0 [33m[2m(*)[39m[22m
+zerotrie v0.2.5 [33m[2m(*)[39m[22m
+zerovec v0.11.9 [33m[2m(*)[39m[22m
+smallvec v1.16.7
+utf8_iter v1.1.0 [33m[2m(*)[39m[22m
+percent-encoding v2.3.2
+winit v0.30.13
+bitflags v2.13.2
+cursor-icon v1.2.0
+dpi v0.1.2
+raw-window-handle v0.6.2
+smol_str v0.2.2
+tracing v0.1.45
+pin-project-lite v0.2.19
+tracing-core v0.1.37
+unicode-segmentation v1.14.0
+windows-sys v0.52.0
+windows-targets v0.52.6
+windows_x86_64_gnu v0.52.6
+cfg_aliases v0.2.2
+egui_glow v0.29.1
+ahash v0.8.17 [33m[2m(*)[39m[22m
+bytemuck v1.25.2 [33m[2m(*)[39m[22m
+egui v0.29.1 [33m[2m(*)[39m[22m
+glow v0.14.2
+log v0.4.35
+memoffset v0.9.1
+autocfg v1.5.2
+glow v0.14.2
+glutin v0.32.3
+bitflags v2.13.2
+glutin_egl_sys v0.7.1
+windows-sys v0.52.0 [33m[2m(*)[39m[22m
+gl_generator v0.14.0
+khronos_api v3.1.0
+log v0.4.35
+xml-rs v0.8.29
+glutin_wgl_sys v0.6.1
+gl_generator v0.14.0 [33m[2m(*)[39m[22m
+libloading v0.8.9
+windows-link v0.2.1
+once_cell v1.21.4
+raw-window-handle v0.6.2
+windows-sys v0.52.0 [33m[2m(*)[39m[22m
+cfg_aliases v0.2.2
+glutin-winit v0.5.0
+glutin v0.32.3 [33m[2m(*)[39m[22m
+raw-window-handle v0.6.2
+winit v0.30.13 [33m[2m(*)[39m[22m
+cfg_aliases v0.2.2
+image v0.25.10
+bytemuck v1.25.2 [33m[2m(*)[39m[22m
+byteorder-lite v0.1.0
+moxcms v0.8.2
+num-traits v0.2.19 [33m[2m(*)[39m[22m
+pxfm v0.2.2
+num-traits v0.2.19 [33m[2m(*)[39m[22m
+png v0.18.1
+bitflags v2.13.2
+crc32fast v1.5.6
+cfg-if v1.0.5
+fdeflate v0.3.7
+simd-adler32 v0.3.10
+flate2 v1.1.11
+crc32fast v1.5.6 [33m[2m(*)[39m[22m
+miniz_oxide v0.9.1
+adler2 v2.0.1
+simd-adler32 v0.3.10
+miniz_oxide v0.8.9
+adler2 v2.0.1
+simd-adler32 v0.3.10
+log v0.4.35
+parking_lot v0.12.5 [33m[2m(*)[39m[22m
+raw-window-handle v0.6.2
+static_assertions v1.1.0
+web-time v1.1.0
+winapi v0.3.9
+winapi-x86_64-pc-windows-gnu v0.4.0
+windows-sys v0.52.0 [33m[2m(*)[39m[22m
+winit v0.30.13 [33m[2m(*)[39m[22m
+fs2 v0.4.3
+winapi v0.3.9 [33m[2m(*)[39m[22m
+rfd v0.14.1
+log v0.4.35
+raw-window-handle v0.6.2
+windows-sys v0.48.0 [33m[2m(*)[39m[22m
+serde v1.0.230
+serde_core v1.0.230
+serde_derive v1.0.230 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+serde_json v1.0.157
+itoa v1.0.19
+memchr v2.8.4
+serde_core v1.0.230
+zmij v1.0.23
+sha2 v0.10.9
+cfg-if v1.0.5
+cpufeatures v0.2.17
+digest v0.10.7
+block-buffer v0.10.4
+generic-array v0.14.7
+typenum v1.20.1
+version_check v0.9.5
+crypto-common v0.1.7
+generic-array v0.14.7 [33m[2m(*)[39m[22m
+rand_core v0.6.4
+getrandom v0.2.17
+cfg-if v1.0.5
+typenum v1.20.1
+subtle v2.6.1
+stillvault-core v1.0.3 (/home/trae/vault-project/crates/stillvault-core)
+aes-gcm v0.10.3
+aead v0.5.2
+crypto-common v0.1.7 [33m[2m(*)[39m[22m
+generic-array v0.14.7 [33m[2m(*)[39m[22m
+aes v0.8.4
+cfg-if v1.0.5
+cipher v0.4.4
+crypto-common v0.1.7 [33m[2m(*)[39m[22m
+inout v0.1.4
+generic-array v0.14.7 [33m[2m(*)[39m[22m
+cpufeatures v0.2.17
+cipher v0.4.4 [33m[2m(*)[39m[22m
+ctr v0.9.2
+cipher v0.4.4 [33m[2m(*)[39m[22m
+ghash v0.5.1
+opaque-debug v0.3.1
+polyval v0.6.2
+cfg-if v1.0.5
+cpufeatures v0.2.17
+opaque-debug v0.3.1
+universal-hash v0.5.1
+crypto-common v0.1.7 [33m[2m(*)[39m[22m
+subtle v2.6.1
+subtle v2.6.1
+argon2 v0.5.3
+base64ct v1.8.3
+blake2 v0.10.6
+digest v0.10.7 [33m[2m(*)[39m[22m
+cpufeatures v0.2.17
+password-hash v0.5.0
+base64ct v1.8.3
+rand_core v0.6.4 [33m[2m(*)[39m[22m
+subtle v2.6.1
+base64 v0.22.1
+encoding_rs v0.8.44
+cfg-if v1.0.5
+core_detect v1.0.0
+multiversion_no_op v1.0.0 (proc-macro)
+scopeguard v1.2.0
+simdutf8 v0.1.5
+rustversion v1.0.23 (proc-macro)
+fs2 v0.4.3 [33m[2m(*)[39m[22m
+getrandom v0.2.17 [33m[2m(*)[39m[22m
+hkdf v0.12.4
+hmac v0.12.1
+digest v0.10.7 [33m[2m(*)[39m[22m
+hmac v0.12.1 [33m[2m(*)[39m[22m
+serde v1.0.230 [33m[2m(*)[39m[22m
+serde_json v1.0.157 [33m[2m(*)[39m[22m
+sha2 v0.10.9 [33m[2m(*)[39m[22m
+thiserror v2.0.21
+thiserror-impl v2.0.21 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v3.0.10 [33m[2m(*)[39m[22m
+uuid v1.30.0
+getrandom v0.4.4
+cfg-if v1.0.5
+serde_core v1.0.230
+windows-sys v0.59.0
+windows-targets v0.52.6 [33m[2m(*)[39m[22m
+zeroize v1.9.2
+zeroize_derive v1.5.0 (proc-macro)
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+syn v2.0.119
+proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+quote v1.0.47 [33m[2m(*)[39m[22m
+unicode-ident v1.0.27
+tempfile v3.27.0
+fastrand v2.5.0
+getrandom v0.4.4 [33m[2m(*)[39m[22m
+once_cell v1.21.4
+windows-sys v0.61.2 [33m[2m(*)[39m[22m
+uuid v1.30.0 [33m[2m(*)[39m[22m
+windows-sys v0.59.0 [33m[2m(*)[39m[22m
+zeroize v1.9.2 [33m[2m(*)[39m[22m
+
+stillvault-core v1.0.3 (/home/trae/vault-project/crates/stillvault-core) [33m[2m(*)[39m[22m

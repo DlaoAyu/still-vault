@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GUI 回归（v1.0.2）：B-01 / B-03 / B-04 / B-05 / B-06 + N-01 / N-02
+# GUI 回归（v1.0.3）：B-01 / B-03 / B-04 / B-05 / B-06 + N-01 / N-02 + R-01
 #
 # 依赖：Xvfb、xdotool、xclip、ImageMagick(import/compare)
 # 用法：./scripts/gui-regression.sh [二进制路径]
@@ -10,13 +10,14 @@
 # - 屏幕固定 1280x800；本机 egui 缩放系数 1.25，脚本内的坐标均为物理像素。
 # - B-01/B-03/B-05/N-01/N-02 在同一冒烟会话内完成；B-04 需要空 HOME 触发初始化向导；
 #   B-06 单独一个短会话，等待 --hold-secs 自然退出以验证 on_exit 清理。
+#   R-01 覆盖删除系统（需输入系统名确认）与删除环境（含自动备份提示、列表与详情同步）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="${1:-$ROOT/target/debug/stillvault}"
 [ -x "$BIN" ] || { echo "找不到可执行文件：$BIN"; exit 2; }
 
-EVID="$ROOT/test-evidence/retest-1.0.2"
+EVID="$ROOT/test-evidence/retest-1.0.3"
 SHOTS="$EVID/screenshots"
 LOGS="$EVID/logs"
 mkdir -p "$SHOTS" "$LOGS"
@@ -46,6 +47,11 @@ X_MENU_ITEM=419; Y_MENU_ITEM=296       # 右键菜单第一项「复制密码」
 X_NEW_NAME=640; Y_NEW_NAME=296         # 新建系统对话框：名称输入框
 X_NEW_SAVE=834; Y_NEW_SAVE=609         # 新建系统对话框：保存
 X_DEL_OK=804; Y_DEL_OK=481             # 删除账号确认框：「永久删除」
+X_SYS_TRASH=947; Y_SYS_TRASH=130       # 中心面板系统头部：删除系统图标
+X_ENV_TRASH=950; Y_ENV_TRASH=180       # 环境头部：删除环境图标
+X_DEL_ENV_OK=804; Y_DEL_ENV_OK=496     # 删除环境确认框：「永久删除」
+X_DEL_SYS_NAME=640; Y_DEL_SYS_NAME=406 # 删除系统确认框：输入系统名
+X_DEL_SYS_OK=820; Y_DEL_SYS_OK=540     # 删除系统确认框：「永久删除」
 X_ABOUT_COPY=754; Y_ABOUT_COPY=705     # 关于页「数据位置 → 密码库」复制按钮
 X_INIT_NEXT1=1198; Y_INIT_NEXT1=591    # 初始化第 1 步「下一步」
 X_INIT_PW=640; Y_INIT_PW=208           # 初始化第 2 步「主密码」
@@ -60,6 +66,13 @@ setclip() { printf '%s' "$1" | DISPLAY="$D" timeout 3 xclip -selection clipboard
 shot() { DISPLAY="$D" import -window "$WID" "$SHOTS/$1" 2>/dev/null; }
 mv_click() { DISPLAY="$D" xdotool mousemove "$1" "$2"; sleep 0.25; DISPLAY="$D" xdotool click "$3"; sleep 0.7; }
 type_into() { mv_click "$1" "$2" 1; DISPLAY="$D" xdotool type --delay 12 "$3"; sleep 0.3; }
+# xdotool type 无法输入中文，改用剪贴板 + Ctrl+V 粘贴（egui 支持 Paste 事件）。
+paste_into() {
+  printf '%s' "$3" | DISPLAY="$D" timeout 3 xclip -selection clipboard 2>/dev/null
+  mv_click "$1" "$2" 1
+  DISPLAY="$D" xdotool key ctrl+v
+  sleep 0.5
+}
 ae() { DISPLAY="$D" compare -metric AE "$1" "$2" null: 2>&1 | tr -d '\n'; }
 
 start_xvfb() {
@@ -161,7 +174,7 @@ mv_click "$X_ACC" "$Y_ACC1" 1
 shot "B-05-01-before-new-system.png"
 DISPLAY="$D" xdotool key ctrl+n; sleep 0.9
 shot "B-05-02-new-system-dialog.png"
-type_into "$X_NEW_NAME" "$Y_NEW_NAME" "回归系统"
+paste_into "$X_NEW_NAME" "$Y_NEW_NAME" "回归系统"
 mv_click "$X_NEW_SAVE" "$Y_NEW_SAVE" 1
 sleep 1.2
 shot "B-05-03-after-new-system.png"
@@ -238,6 +251,68 @@ if [ "$GOT" = "$VAULT_FILE" ]; then
   ok "N-01c 关于页「数据位置 → 密码库」复制按钮写入完整库路径"
 else
   bad "N-01c 关于页复制库路径失败（剪贴板='$GOT'）"
+fi
+
+# ---- R-01a：删除环境（含自动备份提示、列表与详情同步）----
+mv_click "$X_BACK" "$Y_BACK" 1                      # 从关于页返回工作区
+mv_click "$X_SYS" "$Y_SYS2" 1                       # 选中「官网后台」（单环境）
+shot "R-01-01-before-delete-env.png"
+SHA_BEFORE=$(sha256sum "$VAULT_FILE" | awk '{print $1}')
+BAK_BEFORE=$(ls "$SMOKE_DIR"/vault.svvault.bak* 2>/dev/null | wc -l)
+mv_click "$X_ENV_TRASH" "$Y_ENV_TRASH" 1
+sleep 0.5
+shot "R-01-02-delete-env-dialog.png"
+mv_click "$X_DEL_ENV_OK" "$Y_DEL_ENV_OK" 1
+sleep 1.4
+shot "R-01-03-after-delete-env.png"
+SHA_ENV=$(sha256sum "$VAULT_FILE" | awk '{print $1}')
+BAK_ENV=$(ls "$SMOKE_DIR"/vault.svvault.bak* 2>/dev/null | wc -l)
+DISPLAY="$D" convert "$SHOTS/R-01-01-before-delete-env.png" -crop 700x400+230+110 +repage /tmp/r01-env-before.png
+DISPLAY="$D" convert "$SHOTS/R-01-03-after-delete-env.png" -crop 700x400+230+110 +repage /tmp/r01-env-after.png
+DIFF_ENV=$(compare -metric AE /tmp/r01-env-before.png /tmp/r01-env-after.png null: 2>&1 | tr -d '\n')
+echo "R-01a 库哈希前=$SHA_BEFORE 后=$SHA_ENV；备份 $BAK_BEFORE->$BAK_ENV；列表/详情像素差异=$DIFF_ENV"
+if [ "$SHA_BEFORE" != "$SHA_ENV" ] && [ "$BAK_ENV" -gt "$BAK_BEFORE" ] && [ "${DIFF_ENV:-0}" -gt 2000 ] 2>/dev/null; then
+  ok "R-01a 删除环境已落盘（哈希变化、生成 .bak 快照、列表与详情同步刷新）；截图含「自动生成滚动备份」提示"
+else
+  bad "R-01a 删除环境异常（哈希变化=$([ "$SHA_BEFORE" != "$SHA_ENV" ] && echo 是 || echo 否) 备份 $BAK_BEFORE->$BAK_ENV 像素差异 ${DIFF_ENV:-0}）"
+fi
+
+# ---- R-01b：删除系统（必须输入系统名确认）----
+mv_click "$X_SYS" "$Y_SYS1" 1                       # 选中「订单库 MySQL」
+shot "R-01-04-before-delete-system.png"
+SHA_BEFORE=$(sha256sum "$VAULT_FILE" | awk '{print $1}')
+BAK_BEFORE=$(ls "$SMOKE_DIR"/vault.svvault.bak* 2>/dev/null | wc -l)
+mv_click "$X_SYS_TRASH" "$Y_SYS_TRASH" 1
+sleep 0.5
+shot "R-01-05-delete-system-dialog.png"
+# 未输入名称时按钮禁用：先点一次确认不会删除
+setclip "SENTINEL-R01"
+mv_click "$X_DEL_SYS_OK" "$Y_DEL_SYS_OK" 1
+sleep 0.8
+SHA_TYPED=$(sha256sum "$VAULT_FILE" | awk '{print $1}')
+if [ "$SHA_TYPED" = "$SHA_BEFORE" ]; then
+  ok "R-01b0 未输入系统名时「永久删除」不可用，库文件未被改写"
+else
+  bad "R-01b0 未输入系统名却发生了写入（哈希 $SHA_BEFORE -> $SHA_TYPED）"
+fi
+paste_into "$X_DEL_SYS_NAME" "$Y_DEL_SYS_NAME" "订单库 MySQL"
+shot "R-01-06-delete-system-typed.png"
+DISPLAY="$D" xdotool key Return
+sleep 0.3
+mv_click "$X_DEL_SYS_OK" "$Y_DEL_SYS_OK" 1
+sleep 1.5
+shot "R-01-07-after-delete-system.png"
+SHA_AFTER=$(sha256sum "$VAULT_FILE" | awk '{print $1}')
+BAK_AFTER=$(ls "$SMOKE_DIR"/vault.svvault.bak* 2>/dev/null | wc -l)
+DISPLAY="$D" convert "$SHOTS/R-01-04-before-delete-system.png" -crop 1024x600+0+0 +repage /tmp/r01-sys-before.png
+DISPLAY="$D" convert "$SHOTS/R-01-07-after-delete-system.png" -crop 1024x600+0+0 +repage /tmp/r01-sys-after.png
+DIFF_SYS=$(compare -metric AE /tmp/r01-sys-before.png /tmp/r01-sys-after.png null: 2>&1 | tr -d '\n')
+echo "R-01b 库哈希前=$SHA_BEFORE 后=$SHA_AFTER；备份 $BAK_BEFORE->$BAK_AFTER；列表/详情像素差异=$DIFF_SYS"
+ls -la "$SMOKE_DIR" >>"$LOGS/r01-vault-dir.txt" 2>&1
+if [ "$SHA_BEFORE" != "$SHA_AFTER" ] && [ "$BAK_AFTER" -gt "$BAK_BEFORE" ] && [ "${DIFF_SYS:-0}" -gt 2000 ] 2>/dev/null; then
+  ok "R-01b 删除系统已落盘（输入名称确认后生效、生成 .bak 快照、系统列表与详情同步刷新）"
+else
+  bad "R-01b 删除系统异常（哈希变化=$([ "$SHA_BEFORE" != "$SHA_AFTER" ] && echo 是 || echo 否) 备份 $BAK_BEFORE->$BAK_AFTER 像素差异 ${DIFF_SYS:-0}）"
 fi
 
 # 关闭冒烟会话（windowclose 触发正常退出；若 2 秒后仍在则终止并清理本会话目录）

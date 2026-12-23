@@ -1016,66 +1016,79 @@ impl App {
         self.locked = false;
     }
 
-    pub fn save_vault(&mut self, reason: &str) -> bool {
-        let Some(store) = self.store.as_ref() else {
-            self.add_toast("无法保存：库未初始化", ToastKind::Danger);
+    /// 统一的写库入口（R-01）：克隆 → 在副本上修改 → 加密 → 原子写入（含滚动备份）
+    /// → **写入成功后**才把副本提交回内存。
+    ///
+    /// 任何一步失败都保持 `unlocked.vault` 原状，只在界面上提示原因。
+    pub fn commit_update<F>(&mut self, reason: &str, mutate: F) -> bool
+    where
+        F: FnOnce(&mut UnlockedVault) -> Result<(), VaultError>,
+    {
+        let Some(path) = self.store.as_ref().map(|s| s.path().to_path_buf()) else {
+            self.add_toast("保存失败：库未初始化", ToastKind::Danger);
             return false;
         };
         let Some(unlocked) = self.unlocked.as_mut() else {
+            self.add_toast("保存失败：库未解锁", ToastKind::Danger);
             return false;
         };
-        unlocked.vault.updated_at = stillvault_core::model::now_unix();
-        let bytes = match unlocked.serialize() {
-            Ok(b) => b,
-            Err(e) => {
-                self.add_toast(format!("保存失败：{}", e), ToastKind::Danger);
-                return false;
-            }
-        };
-        let path = store.path().to_path_buf();
         let store = VaultStore::new(path);
-        match store.write(&bytes, reason) {
-            Ok(()) => {
-                self.last_saved_at = Some(stillvault_core::model::now_unix());
+        match update_transactional(unlocked, &store, reason, mutate) {
+            Ok(bytes) => {
                 self.vault_sha = Some(Sha256::digest(&bytes).into());
+                self.last_saved_at = Some(stillvault_core::model::now_unix());
                 true
             }
             Err(e) => {
-                self.add_toast(format!("保存失败：{}", e), ToastKind::Danger);
+                self.add_toast(format!("保存失败，库未做任何更改：{}", e), ToastKind::Danger);
                 false
             }
         }
+    }
+
+    /// 仅把当前内存中的库落盘（不改内容）。同样遵守「写成功才算数」。
+    pub fn save_vault(&mut self, reason: &str) -> bool {
+        self.commit_update(reason, |_| Ok(()))
     }
 
     /// 删除账号：在副本上删除并加密落盘，写入成功后才替换内存中的库（N-02）。
     ///
     /// 任何一步失败都保持库内容与选中项不变，只用提示告知失败原因。
     pub fn delete_account_now(&mut self, id: Uuid) -> bool {
-        let Some(store) = self
-            .store
-            .as_ref()
-            .map(|s| VaultStore::new(s.path().to_path_buf()))
-        else {
-            self.add_toast("删除失败：库未初始化", ToastKind::Danger);
+        if !self.commit_update("删除账号前备份", |u| {
+            u.vault.remove_account(id).map(|_| ())
+        }) {
             return false;
-        };
-        let Some(unlocked) = self.unlocked.as_mut() else {
-            return false;
-        };
-        match delete_account_transactional(unlocked, &store, id, "删除账号前备份") {
-            Ok(bytes) => {
-                self.vault_sha = Some(Sha256::digest(&bytes).into());
-                self.last_saved_at = Some(stillvault_core::model::now_unix());
-                self.selection.account = None;
-                self.ensure_selection_valid();
-                self.add_toast("账号已删除，已自动生成快照备份", ToastKind::Success);
-                true
-            }
-            Err(e) => {
-                self.add_toast(format!("删除失败，库未做任何更改：{}", e), ToastKind::Danger);
-                false
-            }
         }
+        self.selection.account = None;
+        self.ensure_selection_valid();
+        self.add_toast("账号已删除，已自动生成快照备份", ToastKind::Success);
+        true
+    }
+
+    /// 删除系统（R-01）：事务式落盘，成功后重置选中项。
+    pub fn delete_system_now(&mut self, id: Uuid) -> bool {
+        if !self.commit_update("删除系统前备份", |u| u.vault.remove_system(id).map(|_| ())) {
+            return false;
+        }
+        self.selection.system = None;
+        self.select_defaults();
+        self.add_toast("系统已删除，已自动生成快照备份", ToastKind::Success);
+        true
+    }
+
+    /// 删除环境（R-01）：事务式落盘，成功后重置选中项。
+    pub fn delete_env_now(&mut self, system_id: Uuid, env_id: Uuid) -> bool {
+        if !self.commit_update("删除环境前备份", |u| {
+            u.vault.remove_environment(system_id, env_id).map(|_| ())
+        }) {
+            return false;
+        }
+        self.selection.env = None;
+        self.selection.account = None;
+        self.ensure_selection_valid();
+        self.add_toast("环境已删除，已自动生成快照备份", ToastKind::Success);
+        true
     }
 
     // ---------- 剪贴板与显示 ----------
@@ -1801,22 +1814,66 @@ pub fn short_hash(bytes: &[u8]) -> String {
     platform::hex_lower(&bytes[..bytes.len().min(8)])
 }
 
-/// 删除账号的事务实现（N-02）：候选库 → 加密 → 原子写入 → 成功后提交内存。
+/// 通用写事务（R-01）：候选副本 → 在副本上修改 → 加密 → 原子写入（含滚动备份）
+/// → 写入成功后才提交回内存。
 ///
-/// 失败时 `unlocked.vault` 未被修改，调用方无需回滚。
+/// 失败时 `unlocked` 未被修改，调用方无需回滚，磁盘文件也保持原样。
+pub fn update_transactional<F>(
+    unlocked: &mut UnlockedVault,
+    store: &VaultStore,
+    reason: &str,
+    mutate: F,
+) -> Result<Vec<u8>, VaultError>
+where
+    F: FnOnce(&mut UnlockedVault) -> Result<(), VaultError>,
+{
+    let mut candidate = unlocked.candidate();
+    mutate(&mut candidate)?;
+    candidate.vault.updated_at = stillvault_core::model::now_unix();
+    let bytes = candidate.serialize()?;
+    store.write(&bytes, reason)?;
+    unlocked.vault = candidate.vault;
+    Ok(bytes)
+}
+
+/// 删除账号的事务实现（N-02）：候选库 → 加密 → 原子写入 → 成功后提交内存。
+#[allow(dead_code)] // 供单元测试与后续写路径复用
 pub fn delete_account_transactional(
     unlocked: &mut UnlockedVault,
     store: &VaultStore,
     account_id: Uuid,
     reason: &str,
 ) -> Result<Vec<u8>, VaultError> {
-    let mut candidate = unlocked.vault.clone();
-    candidate.remove_account(account_id)?;
-    candidate.updated_at = stillvault_core::model::now_unix();
-    let bytes = unlocked.serialize_with(&candidate)?;
-    store.write(&bytes, reason)?;
-    unlocked.vault = candidate;
-    Ok(bytes)
+    update_transactional(unlocked, store, reason, |u| {
+        u.vault.remove_account(account_id).map(|_| ())
+    })
+}
+
+/// 删除系统的事务实现（R-01）。
+#[allow(dead_code)] // 供单元测试与后续写路径复用
+pub fn delete_system_transactional(
+    unlocked: &mut UnlockedVault,
+    store: &VaultStore,
+    system_id: Uuid,
+    reason: &str,
+) -> Result<Vec<u8>, VaultError> {
+    update_transactional(unlocked, store, reason, |u| {
+        u.vault.remove_system(system_id).map(|_| ())
+    })
+}
+
+/// 删除环境的事务实现（R-01）。
+#[allow(dead_code)] // 供单元测试与后续写路径复用
+pub fn delete_environment_transactional(
+    unlocked: &mut UnlockedVault,
+    store: &VaultStore,
+    system_id: Uuid,
+    env_id: Uuid,
+    reason: &str,
+) -> Result<Vec<u8>, VaultError> {
+    update_transactional(unlocked, store, reason, |u| {
+        u.vault.remove_environment(system_id, env_id).map(|_| ())
+    })
 }
 
 #[allow(dead_code)]
@@ -1923,6 +1980,122 @@ mod tests {
         let mut secret = String::from("StillVault-Demo-2026!");
         wipe(&mut secret);
         assert!(secret.is_empty(), "wipe 后字符串必须为空");
+    }
+
+    /// R-01：删除系统必须先把候选库成功落盘，再提交内存。
+    #[test]
+    fn delete_system_persists_before_commit() {
+        let dir = std::env::temp_dir().join(format!("sv-delsys-ok-{}", Uuid::new_v4()));
+        let (store, mut u, _account_id) = seeded_store(&dir);
+        let system_id = u.vault.systems[0].id;
+        let bytes =
+            delete_system_transactional(&mut u, &store, system_id, "单元测试").unwrap();
+        assert!(u.vault.systems.is_empty(), "内存中的系统应已删除");
+        let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
+        assert!(reopened.vault.systems.is_empty(), "落盘内容应已删除系统");
+        assert!(store.backup_path(1).is_file(), "删除前应生成滚动备份");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R-01：删除系统写入失败时，内存与磁盘都保持原状。
+    #[test]
+    fn delete_system_keeps_vault_when_save_fails() {
+        let dir = std::env::temp_dir().join(format!("sv-delsys-fail-{}", Uuid::new_v4()));
+        let (store, mut u, _account_id) = seeded_store(&dir);
+        let system_id = u.vault.systems[0].id;
+        let original = store.read().unwrap();
+        let blocker = dir.join("blocked");
+        std::fs::write(&blocker, b"x").unwrap();
+        let bad_store = VaultStore::new(blocker.join("v.svvault"));
+        let result = delete_system_transactional(&mut u, &bad_store, system_id, "单元测试");
+        assert!(result.is_err(), "写入失败应返回错误");
+        assert_eq!(u.vault.systems.len(), 1, "失败后内存中的系统必须保留");
+        assert_eq!(store.read().unwrap(), original, "失败后磁盘文件必须不变");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R-01：删除环境成功路径（含滚动备份）。
+    #[test]
+    fn delete_environment_persists_before_commit() {
+        let dir = std::env::temp_dir().join(format!("sv-delenv-ok-{}", Uuid::new_v4()));
+        let (store, mut u, _account_id) = seeded_store(&dir);
+        let system_id = u.vault.systems[0].id;
+        let env_id = u.vault.systems[0].environments[0].id;
+        let bytes =
+            delete_environment_transactional(&mut u, &store, system_id, env_id, "单元测试")
+                .unwrap();
+        assert!(
+            u.vault.systems[0].environments.is_empty(),
+            "内存中的环境应已删除"
+        );
+        let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
+        assert!(
+            reopened.vault.systems[0].environments.is_empty(),
+            "落盘内容应已删除环境"
+        );
+        assert!(store.backup_path(1).is_file(), "删除前应生成滚动备份");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R-01：删除环境写入失败时，内存与磁盘都保持原状，账号不受牵连。
+    #[test]
+    fn delete_environment_keeps_vault_when_save_fails() {
+        let dir = std::env::temp_dir().join(format!("sv-delenv-fail-{}", Uuid::new_v4()));
+        let (store, mut u, account_id) = seeded_store(&dir);
+        let system_id = u.vault.systems[0].id;
+        let env_id = u.vault.systems[0].environments[0].id;
+        let original = store.read().unwrap();
+        let blocker = dir.join("blocked");
+        std::fs::write(&blocker, b"x").unwrap();
+        let bad_store = VaultStore::new(blocker.join("v.svvault"));
+        let result =
+            delete_environment_transactional(&mut u, &bad_store, system_id, env_id, "单元测试");
+        assert!(result.is_err(), "写入失败应返回错误");
+        assert_eq!(
+            u.vault.systems[0].environments.len(),
+            1,
+            "失败后内存中的环境必须保留"
+        );
+        assert!(
+            u.vault.find_account(account_id).is_some(),
+            "失败后环境下的账号也必须保留"
+        );
+        assert_eq!(store.read().unwrap(), original, "失败后磁盘文件必须不变");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R-01：任意编辑类写操作（以重命名系统为例）都遵循「写成功才提交」。
+    #[test]
+    fn edit_rolls_back_when_save_fails() {
+        let dir = std::env::temp_dir().join(format!("sv-edit-fail-{}", Uuid::new_v4()));
+        let (store, mut u, _account_id) = seeded_store(&dir);
+        let system_id = u.vault.systems[0].id;
+        let original = store.read().unwrap();
+        let blocker = dir.join("blocked");
+        std::fs::write(&blocker, b"x").unwrap();
+        let bad_store = VaultStore::new(blocker.join("v.svvault"));
+        let result = update_transactional(&mut u, &bad_store, "单元测试", |u| {
+            u.vault.find_system_mut(system_id).unwrap().name = "改过的名字".into();
+            Ok(())
+        });
+        assert!(result.is_err(), "写入失败应返回错误");
+        assert_eq!(
+            u.vault.systems[0].name, "订单库",
+            "失败后内存中的名称必须保持原状"
+        );
+        assert_eq!(store.read().unwrap(), original, "失败后磁盘文件必须不变");
+
+        // 换成可写目标后同一修改应成功提交。
+        let ok = update_transactional(&mut u, &store, "单元测试", |u| {
+            u.vault.find_system_mut(system_id).unwrap().name = "改过的名字".into();
+            Ok(())
+        });
+        assert!(ok.is_ok(), "可写时应成功");
+        assert_eq!(u.vault.systems[0].name, "改过的名字");
+        let reopened =
+            stillvault_core::format::unlock(&store.read().unwrap(), "pw-test").unwrap();
+        assert_eq!(reopened.vault.systems[0].name, "改过的名字");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -462,44 +462,25 @@ pub fn restore_now(app: &mut App, mode: RestoreMode) {
         return;
     };
     let now = stillvault_core::model::now_unix();
-    let result = {
-        let Some(u) = app.unlocked.as_mut() else {
-            app.backup.restore_error = "库未解锁".into();
-            return;
+    // R-01：合并/覆盖都作用在副本上，落盘成功后才提交；失败时当前库与磁盘都不变。
+    let mut merged: Option<stillvault_core::backup::MergeStats> = None;
+    let ok = app.commit_update("恢复备份前备份", |u| match mode {
+        RestoreMode::Merge => backup::merge(opened, u, now).map(|s| merged = Some(s)),
+        RestoreMode::Overwrite => backup::adopt(opened, u, now),
+    });
+    if ok {
+        let msg = match (mode, merged) {
+            (RestoreMode::Merge, Some(s)) => format!(
+                "合并完成：新增 {} 个系统、{} 个环境、{} 个账号；跳过 {} 个重复账号。",
+                s.systems_added, s.environments_added, s.accounts_added, s.accounts_skipped
+            ),
+            _ => "覆盖恢复完成，当前库已替换为备份内容。".to_string(),
         };
-        match mode {
-            RestoreMode::Merge => backup::merge(opened, u, now)
-                .map(|s| {
-                    format!(
-                        "合并完成：新增 {} 个系统、{} 个环境、{} 个账号；跳过 {} 个重复账号。",
-                        s.systems_added,
-                        s.environments_added,
-                        s.accounts_added,
-                        s.accounts_skipped
-                    )
-                })
-                .map_err(|e| e.to_string()),
-            RestoreMode::Overwrite => backup::adopt(opened, u, now)
-                .map(|_| "覆盖恢复完成，当前库已替换为备份内容。".to_string())
-                .map_err(|e| e.to_string()),
-        }
-    };
-    match result {
-        Ok(msg) => {
-            if app.save_vault("恢复备份前备份") {
-                app.backup.restored = Some(msg.clone());
-                app.add_toast(msg, ToastKind::Success);
-                app.select_defaults();
-                app.ensure_selection_valid();
-                app.backup.preview = None;
-            } else {
-                app.backup.restore_error =
-                    "备份已应用到内存，但写入库文件失败。请立即重试或保持窗口开启并导出备份。"
-                        .into();
-            }
-        }
-        Err(e) => {
-            app.backup.restore_error = format!("恢复失败：{}. 当前库未被修改。", e);
-        }
+        app.backup.restored = Some(msg.clone());
+        app.add_toast(msg, ToastKind::Success);
+        app.select_defaults();
+        app.ensure_selection_valid();
+    } else {
+        app.backup.restore_error = "恢复失败，当前库未被修改（详见提示）。".into();
     }
 }
