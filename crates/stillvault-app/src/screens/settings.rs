@@ -375,7 +375,7 @@ fn render_vault_info(app: &mut App, ui: &mut egui::Ui) {
             });
         });
         ui.add_space(8.0);
-        widgets::kv_row(ui, "库文件", &path.to_string_lossy());
+        widgets::kv_row_copy(ui, "库文件", &path.to_string_lossy());
         widgets::kv_row(ui, "文件大小", &platform::format_bytes(size));
         widgets::kv_row(
             ui,
@@ -399,7 +399,7 @@ fn render_vault_info(app: &mut App, ui: &mut egui::Ui) {
         );
         widgets::kv_row(ui, "载荷加密", "AES-256-GCM · 每条目独立 nonce");
         if let Some(sha) = app.vault_sha {
-            widgets::kv_row(ui, "文件指纹", &platform::hex_lower(&sha));
+            widgets::kv_row_copy(ui, "文件指纹", &platform::hex_lower(&sha));
         }
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {

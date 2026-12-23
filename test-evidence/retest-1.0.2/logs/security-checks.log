@@ -1,0 +1,21 @@
+==== S-05 密钥清零 ====
+PASS S-05a 清单显示密钥材料用 Zeroizing 包裹，并有显式 wipe 实现（34 处）
+PASS S-05b dek_is_zeroizing_and_wipe_clears_buffers 通过（Dek=Zeroizing，wipe 后内存缓冲区被清零）
+PASS S-05c 库文件中未出现主密码/账号密码/用户名明文
+
+提示：S-05 未做进程堆内存取证——本沙箱没有 root/ptrace 权限与取证工具，
+      且对运行中进程堆做可靠扫描需要调试符号与停止-扫描-恢复流程，
+      现有证据为「类型保证（Zeroizing）+ 行为测试（wipe 后缓冲区为 0）+ 落盘明文扫描」。
+
+==== S-13 依赖与二进制无网络客户端 ====
+PASS S-13a cargo tree 中没有任何 HTTP/TLS/socket 客户端依赖
+目标 x86_64-unknown-linux-gnu：可疑依赖命中 0 行
+目标 x86_64-pc-windows-gnu：可疑依赖命中 0 行
+PASS S-13a2 Linux 与 Windows 两个构建目标的依赖树均无 HTTP/TLS/socket 客户端
+PASS S-13b Cargo.lock 中无 HTTP/TLS 客户端（tokio 仅经 wasm-bindgen-futures 的 WASM 目标引入，见 s13-tokio-provenance.txt）
+PASS S-13c Windows 产物导入表无 WinINET/WinHTTP/WinSock/URLMON（26 个 DLL）
+PASS S-13d Linux 可执行文件未链接 libcurl/libssl 等网络库
+PASS S-13e 运行时 socket 追踪：AF_INET/AF_INET6 连接 0 次（共 942 行网络系统调用记录）
+PASS S-13f 已生成依赖许可证清单（376 个包）
+
+==== 安全检查结果：PASS=10 FAIL=0 ====

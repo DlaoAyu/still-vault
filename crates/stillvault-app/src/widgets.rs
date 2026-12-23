@@ -238,6 +238,10 @@ pub fn notice(ui: &mut Ui, kind: NoticeKind, text: &str) {
                     egui::Label::new(RichText::new(text).size(12.0).color(fg))
                         .wrap_mode(egui::TextWrapMode::Wrap),
                 );
+                // 错误/警告提示可一键复制，便于报障（N-01）；普通提示不需要。
+                if matches!(kind, NoticeKind::Danger | NoticeKind::Warn) {
+                    copy_icon(ui, text, "复制提示内容");
+                }
             });
         });
 }
@@ -320,6 +324,54 @@ pub fn kv_row(ui: &mut Ui, key: &str, value: &str) {
             egui::Label::new(RichText::new(value).size(12.0).color(TEXT_1))
                 .wrap_mode(egui::TextWrapMode::Wrap),
         );
+    });
+}
+
+/// 非敏感字段的显式复制按钮（N-01）：不恢复全局文本可选，避免行右键菜单被吞。
+///
+/// 复制后 1.5 秒内在按钮旁显示「已复制」。
+pub fn copy_icon(ui: &mut Ui, text: &str, tooltip: &str) -> bool {
+    let feedback_id = egui::Id::new(("sv-copy-feedback", text));
+    let now = ui.input(|i| i.time);
+    let until = ui
+        .data(|d| d.get_temp::<f64>(feedback_id))
+        .unwrap_or(f64::NEG_INFINITY);
+    let copied = now < until;
+    let kind = if copied { Icon::Check } else { Icon::Copy };
+    let click = icon_button(ui, kind, tooltip, !text.is_empty());
+    if click.activated {
+        ui.ctx().copy_text(text.to_string());
+        ui.data_mut(|d| d.insert_temp(feedback_id, now + 1.5));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(1600));
+        return true;
+    }
+    if copied {
+        ui.label(RichText::new("已复制").size(10.0).color(SUCCESS_700));
+    }
+    false
+}
+
+/// 带复制按钮的键值行，用于库路径、指纹等需要核对/报障的非敏感字段。
+pub fn kv_row_copy(ui: &mut Ui, key: &str, value: &str) {
+    if value.is_empty() {
+        return;
+    }
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.add_sized(
+            Vec2::new(64.0, 20.0),
+            egui::Label::new(RichText::new(key).size(11.0).color(TEXT_3)),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            copy_icon(ui, value, "复制");
+            ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(value).size(12.0).color(TEXT_1))
+                        .wrap_mode(egui::TextWrapMode::Wrap),
+                );
+            });
+        });
     });
 }
 

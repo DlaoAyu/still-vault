@@ -1,0 +1,17 @@
+# Wine 10.0 冒烟（非真机）
+00c4:err:ntoskrnl:ZwLoadDriver failed to create driver L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\winebth": c00000e5
+003c:fixme:service:scmdatabase_autostart_services Auto-start service L"winebth" failed to start: 1359
+0024:fixme:file:GetTempPath2W (512, 00007FFFFE2FED30) semi-stub
+0024:fixme:file:NtLockFile I/O completion on lock not implemented yet
+0024:fixme:system:EnableNonClientDpiScaling (000000000001005A): stub
+0024:fixme:dwmapi:DwmSetWindowAttribute (000000000001005A, 26, 00007FFFFE2F7CC0, 4) stub
+0024:fixme:file:GetTempPath2W (512, 00007FFFFE2F6730) semi-stub
+SMOKE first_frame_ms=254
+0024:fixme:ntdll:NtImpersonateAnonymousToken (0xfffffffffffffffe): stub
+EXIT=0
+
+# 冒烟临时目录（应不存在残留）
+# 真实配置（冒烟不应写入）
+/home/trae/wineprefix/drive_c/users/trae/AppData/Roaming/StillVault/config.json
+# 该 config.json 的 mtime = 2026-12-23 12:53:29.558154000 +0800
+# 本次冒烟运行时间 = 2026-12-23 14:36:43，文件未被本次运行写入（内容仍是 1.0.0 旧冒烟残留）。

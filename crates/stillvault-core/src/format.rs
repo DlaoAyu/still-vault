@@ -301,9 +301,16 @@ pub fn unlock(bytes: &[u8], password: &str) -> Result<UnlockedVault> {
 impl UnlockedVault {
     /// 用已有密钥包装重加密载荷（保存路径，无需再次输入主密码）。
     pub fn serialize(&self) -> Result<Vec<u8>> {
+        self.serialize_with(&self.vault)
+    }
+
+    /// 用给定的库内容加密，不改动 `self.vault`。
+    ///
+    /// 供「先在副本上修改并落盘，写成功后再提交内存」的事务流程使用（如删除账号）。
+    pub fn serialize_with(&self, vault: &Vault) -> Result<Vec<u8>> {
         build(
             &MAGIC,
-            &self.vault,
+            vault,
             &self.dek,
             &self.kdf,
             &self.wrap_nonce,

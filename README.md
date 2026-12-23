@@ -1,4 +1,4 @@
-# 静匣 StillVault 1.0.1
+# 静匣 StillVault 1.0.2
 
 完全离线、只在本机运行的 Windows 桌面密码管理器。按「系统 → 环境 → 账号」三级模型组织凭据，所有内容用一个加密库文件保存；没有账号体系、没有云端、没有遥测、没有自动更新。
 
@@ -74,8 +74,8 @@ sudo apt install mingw-w64 nsis zip        # Debian/Ubuntu
 
 产物：
 
-- `dist/StillVault-1.0.1-x64-portable.zip`（便携版，解压即用）
-- `dist/StillVault-Setup-1.0.1-x64.exe`（NSIS 安装包，安装到 `Program Files\StillVault`）
+- `dist/StillVault-1.0.2-x64-portable.zip`（便携版，解压即用）
+- `dist/StillVault-Setup-1.0.2-x64.exe`（NSIS 安装包，安装到 `Program Files\StillVault`）
 
 首次联网 `cargo fetch` 后，可用 `CARGO_OFFLINE=1 ./scripts/build-windows.sh` 完全离线构建。
 

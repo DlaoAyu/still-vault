@@ -575,13 +575,8 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(12.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if widgets::button(ui, "永久删除", BtnKind::Danger, true, 92.0).clicked() {
-                        if let Some(u) = app.unlocked.as_mut() {
-                            let _ = u.vault.remove_account(*id);
-                        }
-                        if app.save_vault("删除账号前备份") {
-                            app.add_toast("账号已删除，已自动生成快照备份", ToastKind::Success);
-                            app.selection.account = None;
-                            app.ensure_selection_valid();
+                        // N-02：先落盘成功再提交内存；失败时对话框保持打开、库不变。
+                        if app.delete_account_now(*id) {
                             keep = false;
                         }
                     }

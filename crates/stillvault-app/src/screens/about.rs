@@ -103,21 +103,26 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                             });
 
                             card(ui, "数据位置", |ui| {
-                                widgets::kv_row(ui, "密码库", &app.vault_path.to_string_lossy());
+                                widgets::kv_row_copy(ui, "密码库", &app.vault_path.to_string_lossy());
                                 widgets::kv_row(
                                     ui,
                                     "滚动备份",
                                     "库文件同目录下的 .bak1–.bak5（加密，固定 5 份）",
                                 );
-                                widgets::kv_row(
+                                widgets::kv_row_copy(
                                     ui,
                                     "配置",
                                     &platform::config_dir().join("config.json").to_string_lossy(),
                                 );
-                                widgets::kv_row(
+                                widgets::kv_row_copy(
                                     ui,
                                     "节流状态",
-                                    &format!("{}.throttle（仅失败计数，无凭据）", app.vault_path.display()),
+                                    &format!("{}.throttle", app.vault_path.display()),
+                                );
+                                ui.label(
+                                    RichText::new("节流文件仅保存失败次数与等待截止时间，不含任何凭据。")
+                                        .size(10.0)
+                                        .color(TEXT_3),
                                 );
                                 widgets::kv_row(ui, "日志", "不写日志文件；运行错误仅在界面提示");
                             });
@@ -149,16 +154,16 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                             });
 
                             card(ui, "构建与可验证信息", |ui| {
-                                widgets::kv_row(ui, "程序版本", stillvault_core::VERSION);
-                                widgets::kv_row(ui, "构建目标", &platform::build_target());
-                                widgets::kv_row(
+                                widgets::kv_row_copy(ui, "程序版本", stillvault_core::VERSION);
+                                widgets::kv_row_copy(ui, "构建目标", &platform::build_target());
+                                widgets::kv_row_copy(
                                     ui,
                                     "程序 SHA-256",
                                     &app.exe_sha
                                         .map(|h| platform::hex_lower(&h))
                                         .unwrap_or_else(|| "无法读取".into()),
                                 );
-                                widgets::kv_row(
+                                widgets::kv_row_copy(
                                     ui,
                                     "库文件 SHA-256",
                                     &app.vault_sha

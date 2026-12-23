@@ -1047,6 +1047,37 @@ impl App {
         }
     }
 
+    /// 删除账号：在副本上删除并加密落盘，写入成功后才替换内存中的库（N-02）。
+    ///
+    /// 任何一步失败都保持库内容与选中项不变，只用提示告知失败原因。
+    pub fn delete_account_now(&mut self, id: Uuid) -> bool {
+        let Some(store) = self
+            .store
+            .as_ref()
+            .map(|s| VaultStore::new(s.path().to_path_buf()))
+        else {
+            self.add_toast("删除失败：库未初始化", ToastKind::Danger);
+            return false;
+        };
+        let Some(unlocked) = self.unlocked.as_mut() else {
+            return false;
+        };
+        match delete_account_transactional(unlocked, &store, id, "删除账号前备份") {
+            Ok(bytes) => {
+                self.vault_sha = Some(Sha256::digest(&bytes).into());
+                self.last_saved_at = Some(stillvault_core::model::now_unix());
+                self.selection.account = None;
+                self.ensure_selection_valid();
+                self.add_toast("账号已删除，已自动生成快照备份", ToastKind::Success);
+                true
+            }
+            Err(e) => {
+                self.add_toast(format!("删除失败，库未做任何更改：{}", e), ToastKind::Danger);
+                false
+            }
+        }
+    }
+
     // ---------- 剪贴板与显示 ----------
 
     pub fn copy_password(&mut self, id: Uuid) {
@@ -1681,11 +1712,14 @@ impl App {
                     ui.add_space(120.0);
                     ui.label(RichText::new("静匣无法启动").size(20.0).color(DANGER_600));
                     ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(self.fatal.clone().unwrap_or_default())
-                            .size(12.0)
-                            .color(TEXT_2),
-                    );
+                    let msg = self.fatal.clone().unwrap_or_default();
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::Label::new(RichText::new(&msg).size(12.0).color(TEXT_2))
+                                .wrap_mode(egui::TextWrapMode::Wrap),
+                        );
+                        crate::widgets::copy_icon(ui, &msg, "复制错误信息");
+                    });
                 });
             });
     }
@@ -1767,6 +1801,24 @@ pub fn short_hash(bytes: &[u8]) -> String {
     platform::hex_lower(&bytes[..bytes.len().min(8)])
 }
 
+/// 删除账号的事务实现（N-02）：候选库 → 加密 → 原子写入 → 成功后提交内存。
+///
+/// 失败时 `unlocked.vault` 未被修改，调用方无需回滚。
+pub fn delete_account_transactional(
+    unlocked: &mut UnlockedVault,
+    store: &VaultStore,
+    account_id: Uuid,
+    reason: &str,
+) -> Result<Vec<u8>, VaultError> {
+    let mut candidate = unlocked.vault.clone();
+    candidate.remove_account(account_id)?;
+    candidate.updated_at = stillvault_core::model::now_unix();
+    let bytes = unlocked.serialize_with(&candidate)?;
+    store.write(&bytes, reason)?;
+    unlocked.vault = candidate;
+    Ok(bytes)
+}
+
 #[allow(dead_code)]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     platform::hex_lower(&Sha256::digest(bytes))
@@ -1775,6 +1827,103 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_kdf() -> stillvault_core::crypto::KdfParams {
+        stillvault_core::crypto::KdfParams::new(8 * 1024, 1, 1, [7u8; 16]).unwrap()
+    }
+
+    /// 建一个含 1 系统 / 1 环境 / 1 账号的临时库，返回 store 与已解锁状态。
+    fn seeded_store(dir: &std::path::Path) -> (VaultStore, UnlockedVault, Uuid) {
+        use stillvault_core::model::{Account, Environment, System};
+        std::fs::create_dir_all(dir).unwrap();
+        let store = VaultStore::new(dir.join("v.svvault"));
+        let (_bytes, mut u) =
+            stillvault_core::format::create("pw-test", "临时库", test_kdf(), 1000).unwrap();
+        let account_id = Uuid::new_v4();
+        let sealed = stillvault_core::secrets::seal_password(&u.dek, account_id, "s3cret").unwrap();
+        u.vault.systems.push(System {
+            id: Uuid::new_v4(),
+            name: "订单库".into(),
+            system_type: SystemType::Database,
+            notes: String::new(),
+            sort_order: 0,
+            created_at: 0,
+            updated_at: 0,
+            environments: vec![Environment {
+                id: Uuid::new_v4(),
+                name: "生产".into(),
+                preset: EnvPreset::Production,
+                host: String::new(),
+                notes: String::new(),
+                sort_order: 0,
+                accounts: vec![Account {
+                    id: account_id,
+                    username: "app_rw".into(),
+                    role: String::new(),
+                    password: sealed,
+                    url: String::new(),
+                    port: None,
+                    notes: String::new(),
+                    strength: 2,
+                    password_updated_at: 0,
+                    created_at: 0,
+                    updated_at: 0,
+                }],
+            }],
+        });
+        let bytes = u.serialize().unwrap();
+        store.write_new(&bytes).unwrap();
+        (store, u, account_id)
+    }
+
+    /// N-02：删除账号必须先把候选库成功落盘，再提交内存状态。
+    #[test]
+    fn delete_account_persists_before_commit() {
+        let dir = std::env::temp_dir().join(format!("sv-del-ok-{}", Uuid::new_v4()));
+        let (store, mut u, account_id) = seeded_store(&dir);
+        let bytes =
+            delete_account_transactional(&mut u, &store, account_id, "单元测试").unwrap();
+        assert!(u.vault.find_account(account_id).is_none(), "内存应已删除");
+        let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
+        assert!(
+            reopened.vault.find_account(account_id).is_none(),
+            "落盘内容应已删除"
+        );
+        assert!(store.backup_path(1).is_file(), "删除前应生成滚动备份");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// N-02：写入失败时库内容与磁盘文件都保持原状。
+    #[test]
+    fn delete_account_keeps_vault_when_save_fails() {
+        let dir = std::env::temp_dir().join(format!("sv-del-fail-{}", Uuid::new_v4()));
+        let (store, mut u, account_id) = seeded_store(&dir);
+        let original = store.read().unwrap();
+        // 父路径是普通文件，create_dir_all 必然失败，模拟不可写目标。
+        let blocker = dir.join("blocked");
+        std::fs::write(&blocker, b"x").unwrap();
+        let bad_store = VaultStore::new(blocker.join("v.svvault"));
+        let result = delete_account_transactional(&mut u, &bad_store, account_id, "单元测试");
+        assert!(result.is_err(), "写入失败应返回错误");
+        assert!(
+            u.vault.find_account(account_id).is_some(),
+            "失败后内存中的账号必须保留"
+        );
+        assert_eq!(store.read().unwrap(), original, "失败后磁盘文件必须不变");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// S-05：DEK 由 Zeroizing 持有；显式 wipe 会清空字符串。
+    #[test]
+    fn dek_is_zeroizing_and_wipe_clears_buffers() {
+        let (_bytes, u) =
+            stillvault_core::format::create("pw", "临时库", test_kdf(), 0).unwrap();
+        let dek: &Zeroizing<[u8; stillvault_core::crypto::KEY_LEN]> = &u.dek;
+        assert_eq!(dek.len(), 32, "DEK 应为 32 字节并由 Zeroizing 包裹");
+        let mut secret = String::from("StillVault-Demo-2026!");
+        wipe(&mut secret);
+        assert!(secret.is_empty(), "wipe 后字符串必须为空");
+    }
 
     #[test]
     fn ctrl_c_copies_password_when_not_typing() {
