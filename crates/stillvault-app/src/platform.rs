@@ -97,23 +97,187 @@ pub fn acquire_app_lock() -> Result<std::fs::File, String> {
     Ok(file)
 }
 
-pub fn focus_existing_window() {
-    #[cfg(windows)]
+// ---------------- 主窗口显示 / 隐藏（1.0.5） ----------------
+//
+// 1.0.4 用 `ViewportCommand::Visible(false)` 隐藏到托盘：winit 认为窗口不可见后
+// 不再派发重绘，`App::update → tick → tray.poll()` 随之停摆，托盘点击的命令永远
+// 无人处理。1.0.5 改用 Win32 `ShowWindow(SW_HIDE)`：winit 仍认为窗口可见，250ms
+// 轮询照常运行；恢复时由托盘线程直接调用 `show_main_window()`，不依赖下一帧。
+
+/// 托盘隐藏窗口的窗口类名（见 `tray.rs`），定位主窗口时排除。
+#[cfg(windows)]
+const APP_CLASS_TRAY: &str = "StillVaultTrayWnd";
+
+/// 定位本进程的主窗口。
+///
+/// 先按标题精确匹配，再按「本进程 + 有标题 + 非托盘窗口」宽松匹配，
+/// 避免同名其他进程窗口被误操作。
+#[cfg(windows)]
+pub fn main_hwnd() -> Option<isize> {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId,
+    };
+
+    struct FindCtx {
+        pid: u32,
+        exact: isize,
+        loose: isize,
+    }
+
+    unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> i32 {
+        let ctx = &mut *(lparam as *mut FindCtx);
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != ctx.pid {
+            return 1;
+        }
+        // 托盘隐藏窗口不是主窗口。
+        let mut class_buf = [0u16; 64];
+        let n = GetClassNameW(hwnd, class_buf.as_mut_ptr(), class_buf.len() as i32);
+        if n > 0 && String::from_utf16_lossy(&class_buf[..n as usize]) == APP_CLASS_TRAY {
+            return 1;
+        }
+        let mut title_buf = [0u16; 256];
+        let n = GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32);
+        if n <= 0 {
+            // 无标题窗口是 winit/eframe 的辅助窗口。
+            return 1;
+        }
+        if String::from_utf16_lossy(&title_buf[..n as usize]) == APP_TITLE {
+            ctx.exact = hwnd as isize;
+            return 0; // 精确命中，结束枚举
+        }
+        if ctx.loose == 0 {
+            ctx.loose = hwnd as isize;
+        }
+        1
+    }
+
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        let mut ctx = FindCtx {
+            pid: std::process::id(),
+            exact: 0,
+            loose: 0,
         };
-        let title: Vec<u16> = APP_TITLE
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
-        if !hwnd.is_null() {
-            ShowWindow(hwnd, SW_RESTORE);
-            SetForegroundWindow(hwnd);
+        EnumWindows(Some(enum_cb), &mut ctx as *mut FindCtx as LPARAM);
+        if ctx.exact != 0 {
+            Some(ctx.exact)
+        } else if ctx.loose != 0 {
+            Some(ctx.loose)
+        } else {
+            None
         }
     }
 }
+
+#[cfg(not(windows))]
+pub fn main_hwnd() -> Option<isize> {
+    None
+}
+
+/// 恢复主窗口：最小化则还原、隐藏则显示，并置前/聚焦。
+///
+/// 返回是否找到了主窗口。非 Windows 恒为 `false`。
+#[cfg(windows)]
+pub fn show_main_window() -> bool {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+        SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+
+    let Some(raw) = main_hwnd() else { return false };
+    let hwnd = raw as HWND;
+    unsafe {
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        // 被 SW_HIDE 隐藏的窗口 IsIconic 为 0，必须显式 SW_SHOW 才会重新出现。
+        ShowWindow(hwnd, SW_SHOW);
+        BringWindowToTop(hwnd);
+        if SetForegroundWindow(hwnd) == 0 {
+            // 前台锁：把本线程输入队列附加到当前前台线程后重试一次。
+            let fg = GetForegroundWindow();
+            let fg_tid = GetWindowThreadProcessId(fg, std::ptr::null_mut());
+            let cur_tid = GetCurrentThreadId();
+            if fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(cur_tid, fg_tid, 1) != 0 {
+                SetForegroundWindow(hwnd);
+                SetFocus(hwnd);
+                AttachThreadInput(cur_tid, fg_tid, 0);
+            } else {
+                SetFocus(hwnd);
+            }
+        }
+    }
+    true
+}
+
+#[cfg(not(windows))]
+pub fn show_main_window() -> bool {
+    false
+}
+
+/// 隐藏主窗口但不结束事件循环。返回是否找到了主窗口。
+#[cfg(windows)]
+pub fn hide_main_window() -> bool {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+
+    let Some(raw) = main_hwnd() else { return false };
+    unsafe {
+        ShowWindow(raw as HWND, SW_HIDE);
+    }
+    true
+}
+
+#[cfg(not(windows))]
+pub fn hide_main_window() -> bool {
+    false
+}
+
+/// 在 `timeout` 内反复尝试唤出主窗口，用于「已有实例的窗口尚未创建」的启动竞态。
+#[cfg(windows)]
+pub fn show_main_window_retry(timeout: Duration) -> bool {
+    let start = std::time::Instant::now();
+    loop {
+        if show_main_window() {
+            return true;
+        }
+        if start.elapsed() >= timeout {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// 非 Windows 没有跨进程唤出能力，直接返回一次结果，避免第二个进程白等。
+#[cfg(not(windows))]
+pub fn show_main_window_retry(_timeout: Duration) -> bool {
+    show_main_window()
+}
+
+/// 唤醒主窗口的绘制循环。
+///
+/// 窗口被 `SW_HIDE` 隐藏后，Windows/Wine 都不再为它派发自然重绘，
+/// egui 的 `update`（以及托盘指令轮询）可能暂时停摆。投递一次 `WM_PAINT`
+/// 让 winit 产生一次 `RedrawRequested`，主线程即可继续处理托盘指令。
+#[cfg(windows)]
+pub fn wake_main_window() {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_PAINT};
+
+    if let Some(raw) = main_hwnd() {
+        unsafe {
+            PostMessageW(raw as HWND, WM_PAINT, 0, 0);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn wake_main_window() {}
 
 /// 判断当前是否处于锁屏/安全桌面（Windows）。其他平台恒为 false。
 pub fn spawn_session_lock_watcher() -> Arc<AtomicBool> {

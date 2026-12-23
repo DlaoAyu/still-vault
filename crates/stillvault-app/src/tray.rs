@@ -1,8 +1,12 @@
-//! 1.0.4 新增：系统托盘（Windows）。
+//! 1.0.4 新增、1.0.5 修复：系统托盘（Windows）。
 //!
 //! 托盘图标与菜单由独立线程创建的消息窗口持有，主线程只通过 channel 接收指令：
 //! 托盘线程 → 主线程：`TrayCommand::ShowWindow` / `TrayCommand::Quit`。
 //! 主线程 → 托盘线程：`Tray::drop` 时向隐藏窗口投递 `WM_CLOSE`，移除图标并结束消息循环。
+//!
+//! 1.0.5：左键单击 / 双击 / 菜单「显示主窗口」时，托盘线程**先直接**
+//! `platform::show_main_window()` 再投递指令——窗口被隐藏后主线程的重绘节奏可能
+//! 变慢，不能依赖下一帧来恢复窗口。
 //!
 //! 图标直接取自 exe 内嵌资源（`IDI_ICON1`，ID = 1），不依赖外部文件。
 //! 其他平台没有系统托盘，`Tray::new()` 返回 `None`，关闭行为退化为直接退出。
@@ -11,6 +15,22 @@
 pub enum TrayCommand {
     ShowWindow,
     Quit,
+}
+
+// 托盘回调消息里 lParam 携带的 Win32 鼠标消息 ID（`WM_LBUTTONUP` 等）。
+pub const TRAY_LBUTTONUP: u32 = 0x0202;
+pub const TRAY_LBUTTONDBLCLK: u32 = 0x0203;
+pub const TRAY_RBUTTONUP: u32 = 0x0205;
+
+/// 托盘回调消息 → 点击类型（纯函数，便于单元测试）。
+pub fn event_action(msg: u32) -> crate::behavior::TrayClick {
+    use crate::behavior::TrayClick;
+    match msg {
+        TRAY_LBUTTONUP => TrayClick::LeftClick,
+        TRAY_LBUTTONDBLCLK => TrayClick::DoubleClick,
+        TRAY_RBUTTONUP => TrayClick::RightClick,
+        _ => TrayClick::Unknown,
+    }
 }
 
 pub struct Tray {
@@ -52,6 +72,36 @@ impl Drop for Tray {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::behavior::{tray_click_command, TrayClick, WindowCommand};
+
+    #[test]
+    fn tray_messages_map_to_clicks() {
+        assert_eq!(event_action(TRAY_LBUTTONUP), TrayClick::LeftClick);
+        assert_eq!(event_action(TRAY_LBUTTONDBLCLK), TrayClick::DoubleClick);
+        assert_eq!(event_action(TRAY_RBUTTONUP), TrayClick::RightClick);
+        assert_eq!(event_action(0x0400 + 1), TrayClick::Unknown, "无关消息不得触发窗口动作");
+    }
+
+    #[test]
+    fn left_and_double_click_restore_window() {
+        for msg in [TRAY_LBUTTONUP, TRAY_LBUTTONDBLCLK] {
+            assert_eq!(
+                tray_click_command(event_action(msg)),
+                WindowCommand::ShowAndFocus,
+                "左键与双击都必须恢复主窗口"
+            );
+        }
+        assert_eq!(
+            tray_click_command(event_action(TRAY_RBUTTONUP)),
+            WindowCommand::Ignore,
+            "右键只弹菜单，窗口状态由菜单项决定"
+        );
+    }
+}
+
 #[cfg(windows)]
 mod imp {
     use std::sync::atomic::{AtomicIsize, Ordering};
@@ -68,10 +118,10 @@ mod imp {
         DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostMessageW, PostQuitMessage,
         RegisterClassW, SetForegroundWindow, TrackPopupMenu, TranslateMessage, MF_SEPARATOR,
         MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY,
-        WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW, WS_OVERLAPPED,
+        WNDCLASSW, WS_OVERLAPPED,
     };
 
-    use super::{Tray, TrayCommand};
+    use super::{event_action, Tray, TrayCommand};
     use crate::behavior::{TRAY_MENU_QUIT, TRAY_MENU_SHOW};
 
     const TRAY_MSG: u32 = WM_APP + 1;
@@ -99,6 +149,29 @@ mod imp {
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// 托盘线程直接恢复主窗口，再投递指令让主线程同步窗口状态。
+    fn request_show() {
+        crate::platform::show_main_window();
+        send(TrayCommand::ShowWindow);
+    }
+
+    /// 托盘「退出静匣」：必须保证隐藏到托盘时也能真正退出。
+    ///
+    /// 窗口被 `SW_HIDE` 隐藏后主线程可能暂时没有重绘（不轮询托盘指令），所以：
+    /// 1. 先在本线程清空剪贴板（敏感内容不依赖主线程处理）；
+    /// 2. 唤醒主线程派发一次重绘，再投递 `Quit`，由主线程走「锁定 → 关闭」；
+    /// 3. 兜底：1.5 秒后仍未退出则强制退出（库文件均为临时文件 + 原子替换，不会损坏）。
+    fn request_quit() {
+        let _ = crate::platform::clear_clipboard();
+        // 先入队再唤醒：主线程被唤醒时会一并处理排队的退出指令。
+        send(TrayCommand::Quit);
+        crate::platform::wake_main_window();
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            std::process::exit(0);
+        });
     }
 
     unsafe fn show_menu(hwnd: HWND) {
@@ -146,22 +219,22 @@ mod imp {
     ) -> LRESULT {
         match msg {
             TRAY_MSG => {
-                let event = lparam as u32;
-                if event == WM_RBUTTONUP {
+                use crate::behavior::{tray_click_command, TrayClick, WindowCommand};
+                let click = event_action(lparam as u32);
+                if click == TrayClick::RightClick {
                     show_menu(hwnd);
-                } else if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK {
-                    send(TrayCommand::ShowWindow);
+                } else if tray_click_command(click) == WindowCommand::ShowAndFocus {
+                    request_show();
                 }
                 0
             }
             WM_COMMAND => {
+                use crate::behavior::{tray_menu_action, tray_menu_command, WindowCommand};
                 let id = (wparam & 0xFFFF) as u32;
-                match crate::behavior::tray_menu_action(id) {
-                    Some(crate::behavior::TrayMenuAction::ShowWindow) => {
-                        send(TrayCommand::ShowWindow)
-                    }
-                    Some(crate::behavior::TrayMenuAction::Quit) => send(TrayCommand::Quit),
-                    None => {}
+                match tray_menu_action(id).map(tray_menu_command) {
+                    Some(WindowCommand::ShowAndFocus) => request_show(),
+                    Some(WindowCommand::QuitLocked) => request_quit(),
+                    _ => {}
                 }
                 0
             }

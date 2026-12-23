@@ -16,7 +16,7 @@ use stillvault_core::VaultError;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::behavior::{session_event_locks, CloseAction};
+use crate::behavior::session_event_locks;
 use crate::config::{AppConfig, Args};
 use crate::icons::{paint, Icon};
 use crate::platform;
@@ -1418,49 +1418,68 @@ impl App {
         self.handle_close_request(ctx);
     }
 
-    /// 1.0.4：处理托盘菜单指令（仅 Windows 会收到）。
+    /// 1.0.4：处理托盘菜单指令（仅 Windows 会收到）；1.0.5 起由窗口命令驱动。
     fn handle_tray_commands(&mut self, ctx: &egui::Context) {
+        use crate::behavior::WindowCommand;
         let Some(tray) = &self.tray else { return };
         let commands = tray.poll();
         for cmd in commands {
-            match cmd {
-                TrayCommand::ShowWindow => {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                    platform::focus_existing_window();
-                }
-                TrayCommand::Quit => {
+            let command = match cmd {
+                TrayCommand::ShowWindow => WindowCommand::ShowAndFocus,
+                TrayCommand::Quit => WindowCommand::QuitLocked,
+            };
+            match command {
+                WindowCommand::ShowAndFocus => self.show_window(ctx),
+                WindowCommand::QuitLocked => {
                     // 托盘退出走安全流程：先锁定并清空敏感状态，再真正关闭窗口。
                     self.lock_now(LockReason::Manual);
                     let _ = platform::clear_clipboard();
                     self.allow_close = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
+                _ => {}
             }
         }
     }
 
+    /// 1.0.5：恢复主窗口——最小化则还原、隐藏则显示，并置前聚焦。
+    ///
+    /// `platform::show_main_window()` 是 Win32 直接调用，不依赖下一帧是否被调度；
+    /// 随后的 viewport 指令只用于同步 egui/winit 侧的状态。
+    fn show_window(&self, ctx: &egui::Context) {
+        platform::show_main_window();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
+    }
+
     /// 1.0.4：关闭按钮行为。设置为「最小化到系统托盘」时取消关闭并隐藏窗口。
     fn handle_close_request(&mut self, ctx: &egui::Context) {
+        use crate::behavior::WindowCommand;
         if self.allow_close || !ctx.input(|i| i.viewport().close_requested()) {
             return;
         }
         let tray_available = self.tray.as_ref().map(|t| t.available()).unwrap_or(false);
-        match crate::behavior::resolve_close(self.cfg.close_behavior, tray_available) {
-            CloseAction::Quit => {}
-            CloseAction::HideToTray => {
+        match crate::behavior::close_command(self.cfg.close_behavior, tray_available) {
+            WindowCommand::QuitLocked => {}
+            WindowCommand::HideToTray => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                // 1.0.5：Win32 SW_HIDE 隐藏，winit 仍认为窗口可见，事件循环与托盘轮询继续。
+                if !platform::hide_main_window() {
+                    // 非 Windows 等无 Win32 能力的兜底。
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                }
                 if !self.cfg.tray_hint_shown {
                     self.cfg.tray_hint_shown = true;
                     self.cfg.save();
                     self.add_toast(
-                        "静匣已最小化到系统托盘，双击托盘图标可重新打开。",
+                        "静匣已最小化到系统托盘，单击或双击托盘图标可重新打开。",
                         ToastKind::Info,
                     );
                 }
             }
+            _ => {}
         }
     }
 

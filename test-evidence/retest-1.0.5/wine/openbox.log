@@ -1,0 +1,3 @@
+Openbox-Message: 无法找到有效的菜单文件 "/var/lib/openbox/debian-menu.xml"
+XIO:  fatal IO error 4 (被中断的系统调用) on X server ":98"
+      after 10869 requests (10869 known processed) with 0 events remaining.

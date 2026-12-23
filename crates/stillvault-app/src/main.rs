@@ -8,6 +8,7 @@ mod app;
 mod behavior;
 mod config;
 mod icons;
+mod instance;
 mod platform;
 mod screens;
 mod theme;
@@ -15,6 +16,7 @@ mod tray;
 mod widgets;
 
 use eframe::egui;
+use std::time::Duration;
 
 fn main() -> eframe::Result<()> {
     let args = config::parse_args();
@@ -41,13 +43,20 @@ fn main() -> eframe::Result<()> {
         Ok(file) => file,
         Err(msg) => {
             eprintln!("{}", msg);
-            platform::focus_existing_window();
+            // 1.0.5：先尝试命名事件唤醒已有实例（窗口可能还没创建好），
+            // 事件不可用（如旧版本实例）时再按标题/进程号查找窗口。
+            if !instance::notify_existing(Duration::from_secs(2)) {
+                platform::show_main_window_retry(Duration::from_secs(2));
+            }
             if let Some(dir) = smoke_cfg_dir {
                 let _ = std::fs::remove_dir_all(dir);
             }
             return Ok(());
         }
     };
+
+    // 主实例：安装「唤出已存在窗口」信令监听。
+    instance::install();
 
     let cfg = config::AppConfig::load();
     let mut viewport = egui::ViewportBuilder::default()

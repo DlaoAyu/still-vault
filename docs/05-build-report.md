@@ -1,256 +1,165 @@
-# 构建与验证报告（V1.0.4）
+# 构建与验证报告（V1.0.5）
 
-本文件只记录**实际执行并观察到结果**的测量；未在 Windows 实机验证的项目单独列出（§11）。
-日期：2026-12-23。上一版（V1.0.3）报告保留在 git 历史中。
+本文件只记录**实际执行并观察到结果**的测量；未在 Windows 实机验证的项目单独列出（§8）。
+日期：2026-12-23。上一版（V1.0.4）报告保留在 git 历史中。
 
 ## 1. 版本与修复清单
 
-版本由 `1.0.3` 升为 **`1.0.4`**（补丁版本）。本轮来自用户实机反馈的 4 项问题与后续追加的 3 项需求，
-全部包含在同一个补丁内：
+版本由 `1.0.4` 升为 **`1.0.5`**（补丁版本）。加密容器、KDF 参数、AAD 绑定与写库事务
+均未改动，1.0.0–1.0.4 的库可直接打开。
 
 | 编号 | 问题 | 根因 | 修复 | 验证 |
 | --- | --- | --- | --- | --- |
-| L-01 | 布局贴边：页面/弹窗/空状态/Toast/错误页外边距不统一 | 各页面各自写死 `inner_margin`，工作区中央面板与环境标题栏没有统一内边距；窄窗口下环境标题栏内容互相挤压 | `theme.rs` 新增 `PAGE_PAD_X/PAGE_PAD_Y/CARD_PAD/GROUP_GAP/FIELD_GAP` 基线；三栏工作区中央面板加 16px 外边距、系统栏加 6px；环境标题栏改为「右侧操作区先占位 → 左侧标题/主机截断」；设置页分节间距统一 | 3 尺寸 × 3 缩放矩阵（9 张）+ 15 张页面/弹窗截图 |
-| L-02 | 账号表格表头与内容不对齐 | `ui.allocate_ui_with_layout` 会收缩到内容宽度、`ui.add_sized` 会把文本居中，表头与数据行各写一套宽度 | 新增 `workspace::account_columns()` 单一口径计算列宽 + `place()` 精确矩形放置；表头与行共用同一结构体；窄窗口按 `ROW_PAD_X*2 + 120 + 固定列` 判定是否隐藏地址列 | 单元测试 3 条 + 截图像素检测（100% / 200% 偏差 0–1 px） |
-| L-03 | 「地址/主机」列不能复制 | 仅密码/用户名有复制入口 | 账号行地址列、环境下主机各加复制按钮；账号右键菜单增加「复制地址」；复用 `ClipboardGuard` + 倒计时清除 + Toast | GUI：剪贴板 `db.internal`、Toast「地址已复制，20 秒后自动清除剪贴板」 |
-| L-04 | 环境之间分割不明显 | 环境之间只有一个标题行，没有容器边界 | 环境改为卡片：1px 边框 + 8px 圆角 + 12px 组间距；44px 标题栏（`SURFACE_2` 背景、4px 主题色竖条、名称加粗、账号数徽标、底部分隔线）；空环境有独立空状态行 | 完整数据 + 空环境截图 |
-| L-05 | 锁屏/休眠自动锁定无法关闭 | 系统事件与休眠检测硬编码为必然锁定 | `AppConfig.lock_on_session_lock`（`#[serde(default = "default_true")]`，旧配置默认 true）；设置页开关；判定收敛到 `behavior::session_event_locks(enabled, unlocked, event)`；空闲锁定独立判定不受影响 | 单元测试 4 条 + GUI `config.json` 断言 |
-| L-06 | 缺应用图标 | 只有程序化绘制的标题栏标记 | 统一「盾 + 锁」图标（`scripts/make-icon.py`，Pillow 超采样）；生成 16/24/32/48/64/128/256 的 `.ico`；窗口图标 `ViewportBuilder::with_icon`；exe 资源 `build.rs` + `windres`；NSIS `MUI_ICON/MUI_UNICON`；快捷方式继承 exe | `icotool -l` 校验 exe 7 个尺寸 + group icon；安装包同样含 7 个尺寸 |
-| L-07 | 最小化/关闭行为不可配置 | 无配置项，也没有托盘 | `AppConfig.close_behavior`（`Quit` / `MinimizeToTray`）；Windows 托盘线程（`Shell_NotifyIconW` + 隐藏消息窗口 + 右键菜单）；关闭到托盘首次提示；托盘「退出静匣」先 `lock_now` + 清剪贴板再关闭 | 状态机单测 4 条 + GUI 选项持久化；Linux 无托盘如实提示 |
-| L-08 | 数据库账号缺「服务名」 | 数据模型无该字段 | `Account.service_name`（`#[serde(default)]`）`MAX_SERVICE_NAME = 120`；仅数据库类型系统展示；详情页空值「—」；保存/清空走 `commit_update` 事务路径 | 单元测试 3 条 + 应用层 1 条 + GUI 值复制校验 |
-| L-09 | 账号无法修改所属环境 | 账号表单只展示环境，保存时位置固定 | 表单顶部环境下拉（同系统内全部环境，必填）；新增 `Vault::move_account_to_env`（同系统校验、同环境空操作、跨系统拒绝）；保存成功后选中项同步到新环境 | 核心 6 条 + 应用层 2 条 + GUI 切换环境截图与库文件改写断言 |
+| T-01 | 关闭到托盘后，左键点击托盘图标无法重新打开主窗口 | 隐藏到托盘调用 `ViewportCommand::Visible(false)`：winit 认为窗口不可见后不再派发重绘，`App::update → tick → tray.poll()` 随之停摆，托盘投递的 `ShowWindow` 永远无人处理 | 隐藏改用 Win32 `ShowWindow(SW_HIDE)`（winit 仍认为可见，250ms 轮询照常）；托盘线程收到左键/双击/菜单「显示」时**先直接** `platform::show_main_window()` 再投递指令 | Wine 冒烟 W-04/W-05/W-06：隐藏后左键、双击、菜单三路均恢复可见且聚焦 |
+| T-02 | 恢复时未处理最小化状态；只设可见不置前 | `focus_existing_window()` 只有 `FindWindowW(标题)` + `SW_RESTORE` + `SetForegroundWindow`，对隐藏窗口、前台锁、其他进程同名窗口都不可靠 | 新增 `platform::main_hwnd()`（`EnumWindows` + 进程号过滤 + 排除托盘窗口/无标题辅助窗口）、`show_main_window()`（`IsIconic` → `SW_RESTORE`，再 `SW_SHOW` + `BringWindowToTop` + `SetForegroundWindow`，失败时 `AttachThreadInput` 后重试并 `SetFocus`）、`hide_main_window()`（`SW_HIDE`） | GUI 等价回归 S-03；Wine W-04–W-07 断言 `_NET_ACTIVE_WINDOW` 为静匣窗口 |
+| T-03 | 隐藏状态下再次启动会开第二个窗口/进程，或唤不出已有窗口 | 单实例只有文件锁 + 按标题找窗口，缺主动信令；已有实例窗口尚未创建时找不到窗口 | 保留 `instance.lock` 文件锁为唯一性权威；Windows 新增自动复位命名事件 `Local\StillVault.Show.1`：主实例 `CreateEventW` + watcher 线程，第二个进程 `OpenEventW` 重试（上限 2s）后 `SetEvent` 并退出；watcher 收到信号后在 3s 内反复 `show_main_window()`，覆盖「窗口尚未创建」的竞态。事件不可用（旧版本实例）时退化为按标题/进程号查找 | Wine W-07：隐藏后二次启动 → 第二个进程 0 退出（约 1.6s 含 Wine 启动），已有窗口可见且聚焦、原实例仍在；Linux S-02/S-03：二次启动 42ms 退出、仍只有 1 进程 1 窗口 |
+| T-04 | 隐藏状态下点托盘「退出静匣」不退出（隐患） | 与 T-01 同源：窗口隐藏后主线程不再轮询托盘指令，`TrayCommand::Quit` 无人处理 | 托盘线程收到「退出」时：①立即清空剪贴板；②先投递 `Quit` 再 `wake_main_window()`（投递一次 `WM_PAINT` 唤醒主线程）；③兜底 1.5s 后强制退出（库文件均为临时文件 + 原子替换，不会损坏）。主线程能跑到时仍走 1.0.4 的「锁定 → 清剪贴板 → 关闭」流程 | Wine W-08：隐藏后菜单退出 → 进程退出、无遗留进程；W-09 退出后可再次启动（实例锁已释放） |
 
-约束遵守情况：
+`1.0.4` 已有能力保持不动：托盘退出前 `lock_now(Manual)` + 清剪贴板、单实例文件锁、
+exe/托盘/安装包 7 尺寸图标、关闭行为持久化、锁屏锁开关。本轮仅新增 1 个模块
+（`instance.rs`）、扩展 `platform.rs` 与 `tray.rs`、把 `app.rs` 的两处托盘分支改为
+「窗口命令」驱动。
 
-- 未改动既有安全模型：KDF 参数、AES-256-GCM 容器、锁定时清剪贴板/清显示逻辑、错误节流均未变。
-- 未改动写库事务：新增字段与设置走既有 `commit_update`（库内设置）与 `AppConfig::save()`（应用级设置，
-  `config.json.tmp` → rename 原子替换）。
+## 2. 托盘交互实现（T-01 / T-02）
 
-## 2. 布局审计
+窗口命令映射抽成纯函数（`behavior.rs`），窗口代码只按命令执行：
 
-### 2.1 方法与基线
+| 输入 | 映射函数 | 窗口命令 | 实际动作 |
+| --- | --- | --- | --- |
+| 左键单击 `WM_LBUTTONUP` | `tray::event_action` → `behavior::tray_click_command` | `ShowAndFocus` | 还原/显示 + 置前 + 聚焦 |
+| 双击 `WM_LBUTTONDBLCLK` | 同上 | `ShowAndFocus` | 同上 |
+| 右键 `WM_RBUTTONUP` | 同上 | `Ignore` | 只弹菜单，不改窗口状态 |
+| 菜单「显示主窗口」（ID 1） | `tray_menu_action` → `tray_menu_command` | `ShowAndFocus` | 同上 |
+| 菜单「退出静匣」（ID 2） | 同上 | `QuitLocked` | 清剪贴板 → 锁定 → 关闭 |
+| 关闭按钮（关闭行为=托盘） | `close_command` | `HideToTray` | `SW_HIDE` 隐藏，进程与托盘继续 |
+| 关闭按钮（关闭行为=退出） | `close_command` | `QuitLocked` | 直接退出 |
 
-- 统一尺寸常量：`PAGE_PAD_X = 16`、`PAGE_PAD_Y = 16`、`CARD_PAD = 14`、`GROUP_GAP = 12`、`FIELD_GAP = 12`。
-- 检查对象：三栏工作区、初始化向导、解锁、异常恢复、设置（4 个分栏）、备份、导入、关于、锁定遮罩、
-  新建系统/编辑账号/删除确认弹窗、Toast、空状态（空环境、未选择账号）。
-- 判定标准：文字/按钮/表头/弹窗不贴边、不截断、不重叠；长文本、长路径、长系统名省略或换行。
+实现要点：
 
-### 2.2 矩阵（真实窗口截图，非模拟）
+- `tray.rs` 的窗口过程不再直接比较消息常量，统一走 `event_action()`；
+  `request_show()` 先 `platform::show_main_window()` 再 `send(TrayCommand::ShowWindow)`，
+  即使主线程此刻没有重绘也不会丢动作。
+- `app.rs::show_window()` 补发 `Minimized(false)` / `Visible(true)` / `Focus` 同步 egui 侧状态。
+- `main_hwnd()` 只认本进程窗口：`EnumWindows` + `GetWindowThreadProcessId` 过滤 pid，
+  跳过类名 `StillVaultTrayWnd` 与无标题的 winit 辅助窗口，再按标题 `静匣 StillVault`
+  精确命中，最后才退化为同进程第一个有标题窗口。
+- 首次关闭到托盘的提示文案由「双击托盘图标」改为「单击或双击托盘图标」。
 
-物理窗口 = 逻辑尺寸 × 缩放，`--ui-scale` 设置 egui 缩放，因此每张截图验证的是对应逻辑视口：
-
-| 窗口（逻辑） | 100% | 150% | 200% | 实际截图尺寸 |
-| --- | --- | --- | --- | --- |
-| 960×640 | ✓ | ✓ | ✓ | 960×640 / 1440×960 / 1920×1280 |
-| 1280×800 | ✓ | ✓ | ✓ | 1280×800 / 1920×1200 / 2560×1600 |
-| 1440×900 | ✓ | ✓ | ✓ | 1440×900 / 2160×1350 / 2880×1800 |
-
-脚本对每张截图打印 `identify` 得到的真实像素尺寸；全部截图跑完后调用
-`scripts/verify-shot-sizes.sh`，用 `identify` 逐一比对 9 张矩阵图的期望尺寸并给出 PASS/FAIL，
-同时列出全部 30 张截图的尺寸。核对结果写入
-`test-evidence/retest-1.0.4/regression/gui-shots.log`（当前 **9 / 9 PASS**，30 张尺寸齐全）。
-
-### 2.3 结论与响应式降级
-
-- 所有页面左右留白一致，按钮/表头/弹窗均未贴边；`960×640` 下无重叠、无截断。
-- 窄窗口（内容区 < 512px）时自动隐藏账号表「地址/主机」列，主机信息仍在右侧详情显示；
-  环境标题栏在同一阈值下隐藏主机与重复的预设标签，标题与账号数保持可见。截图
-  `workspace-960x640-100.png` 为证。
-- 表头与数据列对齐由「同源列宽 + 精确矩形」保证，并用像素检测脚本复核：
-  `scripts/check-table-alignment.py` 在 1280×800@100% 与 1280×800@200% 均为 4 列偏差 0–1 px。
-
-### 2.4 截图清单
-
-`test-evidence/retest-1.0.4/screenshots/`：
-
-| 类别 | 文件 |
-| --- | --- |
-| 三栏工作区（数据） | `01-workspace-data.png`、`workspace-{960x640,1280x800,1440x900}-{100,150,200}.png`（9 张） |
-| 服务名 | `02-service-name-detail.png`、`03-account-form-service-name.png` |
-| 空状态 | `04-empty-environment-group.png`（空环境分组）、`B-12-environment-grouping.png` |
-| 弹窗 | `07-dialog-new-system.png`、`03-account-form-service-name.png` |
-| 右键菜单 / Toast | `05-account-context-menu.png`、`06-toast-address-copied.png` |
-| 设置（含新开关） | `08-settings-lock.png`、`09-settings-window-tray.png` |
-| 备份 / 导入 / 关于 | `10-backup.png`、`11-import.png`、`12-about.png` |
-| 锁定遮罩 | `13-lock-mask.png` |
-| 初始化 / 解锁 / 异常恢复 | `14-init-wizard.png`、`15-unlock.png`、`16-recovery.png` |
-| 图标 | `18-app-icon-sizes.png`（各尺寸预览）、`17-app-icon-titlebar.png`（窗口标题栏） |
-| 切换环境 | `19-account-env-selector.png`、`20-account-env-dropdown.png`、`21-account-env-switched.png` |
-
-合计 30 张，全部由 `scripts/gui-shots.sh` 一次跑出，可复现。
-
-## 3. 应用图标
+## 3. 单实例信令（T-03）
 
 | 项目 | 内容 |
 | --- | --- |
-| 设计 | 深青绿圆角底（`#0C4A44` → `#166A61` 渐变）+ 白色盾形 + 品牌色锁梁/锁体 + 负空间锁孔，与 UI 主色一致 |
-| 源文件 | `scripts/make-icon.py`（Pillow，1024 母版超采样）；`assets/icon-1024.png`、`assets/icon-256.png`、`assets/stillvault.ico`、`assets/icon-preview.png` |
-| 尺寸 | 16 / 24 / 32 / 48 / 64 / 128 / 256 |
-| 接入点 1 | 窗口图标：`main.rs` → `ViewportBuilder::with_icon`（解码内嵌 PNG） |
-| 接入点 2 | exe 资源：`crates/stillvault-app/build.rs` 调用 `x86_64-w64-mingw32-windres` 编译 `1 ICON "assets/stillvault.ico"`，`cargo:rustc-link-arg` 参与链接 |
-| 接入点 3 | 托盘图标：`LoadIconW(hinstance, 1)` 读取同一份 exe 资源 |
-| 接入点 4 | NSIS：`MUI_ICON` / `MUI_UNICON` 指向 `assets/stillvault.ico`；开始菜单/桌面快捷方式指向 exe，图标一致 |
-| 接入点 5 | 便携包：zip 内 `stillvault.exe` 自带图标资源 |
-| 验证 | `wrestool -l` + `icotool -l`：exe 资源含 7 个 icon（16–256，32bpp）+ 1 个 group icon；安装包同样 7 个。日志 `logs/icotool-exe-icon.txt` |
+| 唯一性 | 仍是 `platform::acquire_app_lock()`：`config_dir()/instance.lock` + `fs2::try_lock_exclusive()`，未改动 |
+| 信号 | Windows 命名事件 `Local\StillVault.Show.1`（自动复位），`Local\` 限定当前登录会话 |
+| 主实例 | `instance::install()`：`CreateEventW` 成功后起 `stillvault-instance` 线程，`WaitForSingleObject(500ms)` 循环；收到信号 → `show_main_window_retry(3s)` |
+| 第二实例 | 文件锁失败 → `instance::notify_existing(2s)`：`OpenEventW` + `SetEvent` 成功后立即退出；事件不存在（旧版本实例）时退化为 `show_main_window_retry(2s)` |
+| 竞态 | 事件在 `run_native` 之前创建，第二个进程即使更早启动也会在 2s 内重试 `OpenEventW`；watcher 侧再等窗口创建 |
+| 非 Windows | 无事件能力，`notify_existing` 与 `show_main_window_retry` 立即返回，第二进程立刻退出（不白等） |
+| 单测 | `instance::tests`：`role_for` 映射、`keep_retrying`（成功/超时）、事件名为会话本地且超时为正 |
 
-未能截图的部分：本环境无 Windows 任务栏（Xvfb 无面板，应用又是自绘标题栏），
-因此「任务栏图标」只能以资源校验与图标预览图代替，如实记入 §11。
+## 4. 测试结果
 
-## 4. 最小化 / 关闭行为与托盘
+### 4.1 单元 / 集成
 
-- 最小化：保持任务栏条目（Windows 默认行为，未做隐藏）。
-- 关闭：`AppConfig.close_behavior`，默认 `Quit`（与 1.0.3 一致）。
-- 关闭拦截：`App::handle_close_request` 读取 `viewport().close_requested()`；
-  `behavior::resolve_close(行为, 托盘可用)` 决定「退出」或「取消关闭 + 隐藏窗口」。
-  托盘不可用时一律退化为退出，避免窗口消失后无法找回。
-- 托盘（Windows）：`tray.rs` 在独立线程创建隐藏窗口，`Shell_NotifyIconW(NIM_ADD)` 注册图标，
-  右键菜单「显示主窗口 / 退出静匣」，双击图标显示主窗口；主线程每帧 `poll()` 取指令。
-- 首次关闭到托盘：`AppConfig.tray_hint_shown` 只提示一次（写入 config）。
-- 托盘退出：先 `lock_now(Manual)`（清显示密码、清剪贴板），再 `ViewportCommand::Close`。
-- 测试：`behavior::tests`（关闭动作矩阵、托盘能力降级、菜单映射）+ GUI `B-10`/`B-11` 持久化断言。
-- 平台限制：Linux 构建没有系统托盘，`Tray::new()` 返回 `None`；设置页会显示
-  「当前构建没有系统托盘…关闭时会退化为直接退出」的提示，并在勾选时再次 toast 说明。
+```
+cargo test --workspace
+  stillvault（应用层 bin）    : 36 passed   （1.0.4 为 28，本轮 +8）
+  stillvault-core（核心库）   : 90 passed
+  tests/pipeline.rs（集成）   :  6 passed
+  合计                        : 132 passed / 0 failed
+```
 
-## 5. 锁屏 / 休眠自动锁定开关
+本轮新增 8 条单测：
 
-- 设置：安全与锁定分栏新增「锁屏 / 休眠时自动锁定」，默认开启。
-- 持久化：`AppConfig.lock_on_session_lock`，`AppConfig::save()` 原子写入 `config.json`。
-- 行为：`platform::spawn_session_lock_watcher()` 的标记与「帧间隔 > 120s 视为挂起」两条路径，
-  统一经 `behavior::session_event_locks(开关, 已解锁, 事件)` 判定；关闭后两者都不再锁定。
-- 空闲自动锁定：仍由 `auto_lock_minutes` 独立判定，不受该开关影响（单测覆盖）。
-- 旧配置兼容：字段缺失时 `#[serde(default = "default_true")]` 为 `true`，升级后行为不变。
+| 模块 | 测试 | 覆盖点 |
+| --- | --- | --- |
+| `behavior` | `tray_clicks_restore_window` | 左键/双击 → `ShowAndFocus`；右键/未知 → `Ignore` |
+| `behavior` | `tray_menu_maps_to_window_commands` | 菜单显示 → `ShowAndFocus`；菜单退出 → `QuitLocked` |
+| `behavior` | `close_maps_to_hide_or_quit` | 关闭行为 × 托盘可用性 → `HideToTray` / `QuitLocked` |
+| `tray` | `tray_messages_map_to_clicks` | `WM_LBUTTONUP`/`WM_LBUTTONDBLCLK`/`WM_RBUTTONUP`/其他消息 |
+| `tray` | `left_and_double_click_restore_window` | 消息 → 点击类型 → 窗口命令全链路 |
+| `instance` | `lock_result_decides_role` | 文件锁结果 → 主/从角色 |
+| `instance` | `retry_stops_on_success_or_timeout` | 找到即停、超时放弃 |
+| `instance` | `event_name_is_session_local` | 事件名限定会话、超时为正 |
 
-## 6. 服务名（Service Name）
+### 4.2 GUI / 等效回归（Linux + Xvfb）
 
-| 项目 | 内容 |
-| --- | --- |
-| 数据模型 | `Account.service_name: String`，`#[serde(default)]`，`MAX_SERVICE_NAME = 120`，`validate()` 校验长度 |
-| 兼容性 | 旧库 JSON 无该字段 → 反序列化为空串并通过校验；容器格式、KDF、AAD 绑定字段均未变 |
-| 表单 | 仅 `SystemType::Database` 系统显示「服务名」输入（提示「Service Name，可留空」）；非数据库类型不显示，保存时强制清空 |
-| 详情 | 数据库类型系统显示「服务名」，为空显示「—」；非数据库系统不显示该行 |
-| 写路径 | 新建/编辑账号走 `commit_update`（副本修改 → 序列化 → 原子写 + 滚动备份 → 提交内存） |
-| 测试 | `model::service_name_tests`（往返、旧库兼容、超长拒绝）+ `app::tests::service_name_persists_and_clears`（落盘/清空）+ GUI 表单值复制校验 `FINPDB` |
+| 脚本 | 结果 | 覆盖 |
+| --- | --- | --- |
+| `scripts/gui-regression.sh`（历史主流程） | **15 / 15 PASS** | B-01/B-01b/B-03/B-03b/B-04/B-05/B-06/N-01/N-01b/N-01c/N-01d/N-02/R-01a/R-01b0/R-01b |
+| `scripts/gui-regression-1.0.4.sh` | **8 / 8 PASS** | 表头对齐、服务名、地址复制、关闭行为、锁屏开关、环境分组、切换环境、Ctrl+C |
+| `scripts/gui-regression-1.0.5.sh`（新增） | **9 / 9 PASS** | 二次启动进程退出码 0 且 42ms 退出；仍 1 进程 / 1 窗口；窗口可见、标题不变；关闭窗口后进程退出、实例锁释放、可再次启动 |
 
-### 6.1 账号切换环境（1.0.4 追加）
+说明：Linux 构建没有系统托盘（`Tray::new()` → `None`），「隐藏到托盘 → 托盘命令 → 恢复」
+无法在本层验证，改由 §4.3 的 Wine 真实 Windows 二进制冒烟覆盖；Linux 侧只验证
+「单实例」「退出释放锁」等与平台无关的部分，已在脚本头部注明。
 
-- 入口：编辑账号弹窗顶部「系统 › 环境下拉」，只列该系统的环境，环境仍为必填。
-- 写路径：`commit_update("保存账号", ...)` 内先按原逻辑改写字段，再调用
-  `u.vault.move_account_to_env(account_id, env_id)`；任何一步失败都返回 `Err`，
-  由 `update_transactional` 丢弃副本、保持库与内存原状并提示错误。
-- 分组与选中：成功后 `selection.env` 指向新环境，左侧分组计数、账号行位置、右侧详情
-  （环境行）与 Toast 同步刷新；账号 id、密码密文、创建时间不变。
-- 约束：不支持跨系统移动；目标环境不属于当前系统时返回校验错误，库不变。
+### 4.3 Windows 二进制冒烟（Wine + Xvfb + openbox）
 
-## 7. 构建环境
+`scripts/win-tray-smoke.sh` 直接运行交叉编译出的 **Windows exe**，托盘动作用
+`tools/win/tray_probe.c` 编译的小工具向托盘消息窗口投递与真实交互完全一致的消息
+（`WM_APP+1` + `WM_LBUTTONUP` / `WM_LBUTTONDBLCLK`；`WM_COMMAND` + 菜单 ID），
+二次启动则真的再 `wine` 跑一次 exe。日志：`test-evidence/retest-1.0.5/wine/win-tray-smoke.log`。
+
+| 编号 | 断言 | 结果 |
+| --- | --- | --- |
+| W-01 | exe 在 Wine 下启动，主窗口标题为「静匣 StillVault」 | PASS |
+| W-02 | 托盘消息窗口存在（`Shell_NotifyIconW` 注册成功，托盘能力为真） | PASS |
+| W-03 | 关闭到托盘：窗口从可见列表消失，进程继续运行 | PASS |
+| W-04 | 隐藏后左键单击托盘 → 窗口可见且处于前台 | PASS |
+| W-05 | 隐藏后双击托盘 → 窗口可见且处于前台 | PASS |
+| W-06 | 隐藏后菜单「显示主窗口」 → 窗口可见且处于前台 | PASS |
+| W-07 | 隐藏后二次启动：第二个进程退出码 0、约 1.6s 退出；已有窗口可见且聚焦；原实例仍在 | PASS |
+| W-08 | 隐藏后菜单「退出静匣」 → 进程退出（约 2.8s，含探针启动与兜底）、无遗留进程 | PASS |
+| W-09 | 退出后再次启动成功（实例锁已释放） | PASS |
+
+合计 **19 条断言全部 PASS**（W-03/W-05/W-06 各含 2 条「隐藏」子断言）。
+截图：`test-evidence/retest-1.0.5/wine/shots/`（W-01 启动、W-03 隐藏、W-04 左键恢复、
+W-05 双击恢复、W-06 菜单恢复、W-07 二次启动后、W-09 重启）。
+
+### 4.4 关于页版本
+
+`test-evidence/retest-1.0.5/regression/15-about-1.0.5.png`：关于页显示
+「版本 1.0.5 · linux-x86_64 · V1.0」，版本号取自 `CARGO_PKG_VERSION`，随构建自动更新。
+
+## 5. 构建环境
 
 | 项目 | 值 |
 | --- | --- |
-| 系统 | Debian GNU/Linux 13 (trixie)，内核 6.18.5，x86-64 |
-| CPU / 内存 | 5 vCPU / 9 GiB |
-| Rust | rustc 1.96.0，Cargo 1.96.0 |
+| 系统 | Debian GNU/Linux 13 (trixie)，x86-64 |
+| Rust | rustc 1.96.0 |
 | 目标 | `x86_64-unknown-linux-gnu`、`x86_64-pc-windows-gnu`（mingw-w64） |
-| 打包 | NSIS 3（makensis 3.11）、zip 3.0 |
-| GUI 证据 | Xvfb 2560×1600×24 / 3200×2000×24、Mesa llvmpipe 软件 GL、xdotool、xclip、ImageMagick、openbox（仅图标截图） |
-| 图标工具 | icoutils（wrestool/icotool）、Pillow |
+| 打包 | NSIS 3（makensis）、zip 3.0 |
+| GUI 证据 | Xvfb 1920×1200×24 / 2560×1600×24、Mesa llvmpipe 软件 GL、xdotool、xclip、ImageMagick、openbox |
+| Windows 冒烟 | Wine 10.0（Debian `wine`/`wine64` 包）+ Xvfb + openbox |
+| 图标工具 | icoutils（wrestool/icotool 0.32）、Pillow 11.1 |
 
-## 8. 测试结果
+## 6. 产物与 SHA-256
 
-```
-cargo test --workspace
-  stillvault（应用层 bin）    : 28 passed
-  stillvault_core（单元）     : 90 passed
-  tests/pipeline.rs（集成）   : 6 passed
-  合计 124 passed / 0 failed
-```
-
-1.0.3 为 102；本次新增 22 个（应用层 13、核心层 9），明细见 `docs/04-test-report.md` 的
-「1.0.4 补丁回归」段。
-
-GUI 回归：
-
-```
-./scripts/gui-regression.sh          → PASS=15 FAIL=0（既有主流程，本轮重跑）
-./scripts/gui-regression-1.0.4.sh    → PASS=8  FAIL=0（新增 B-07…B-14）
-```
-
-## 9. 产物与 SHA-256
-
-| 产物 | 字节 | 人类可读 |
+| 产物 | 字节 | SHA-256 |
 | --- | --- | --- |
-| Windows x64 exe | 3,957,760 | 3.77 MiB |
-| 便携 ZIP | 2,089,457 | 1.99 MiB |
-| NSIS 安装包 | 1,875,971 | 1.79 MiB |
-| Linux debug（测试用） | 约 245 MiB | — |
+| StillVault-Setup-1.0.5-x64.exe | 1,877,884 | `b00b11af649e8661b9daf42e4e5b5663152971e6761c1d8df8ff5e742f0a1807` |
+| StillVault-1.0.5-x64-portable.zip | 2,091,468 | `5c18d78763f83f1dff1aaed67c5e722b27aa9193d5a1c71960ca31d8f2bf4fe9` |
+| stillvault.exe（包内 / 交叉编译输出） | 3,961,344 | `71020465d6d37157f3a595775e460fba66ec5cecb28e6ba4c78b327790336ca9` |
 
-```
-c801c122b7ca37e10308821672bee48c8734295b15118b3135519d0ab462fb7d  stillvault.exe
-de65bb64e621c892b6e2f9e187f1f9f9dcebbfafb15e8b2115c26e79ae8d5d8b  StillVault-1.0.4-x64-portable.zip
-a63deb1d5f79c25b015b442cba140dba7346b8e941706de3eb41607f01b31397  StillVault-Setup-1.0.4-x64.exe
-```
+校验：`sha256sum -c` 全通过；`unzip -t` 无错误；便携包内 `stillvault.exe` 与交叉编译输出
+哈希一致；`wrestool -l` 显示 exe 与安装包各含 7 个 icon（16/24/32/48/64/128/256）+ 1 个
+group icon，`icotool -l assets/stillvault.ico` 同为 7 个尺寸。
 
-对照 PRD 预算（安装包 ≤15 MB）：**达标**。便携 ZIP 内含 `stillvault.exe` + `离线说明.txt`（License: MIT）；
-NSIS 安装包资源含 7 个尺寸图标。产物位置：
+## 7. 已知限制与未验证项
 
-```
-dist/StillVault-1.0.4-x64-portable.zip
-dist/StillVault-Setup-1.0.4-x64.exe
-dist/release-1.0.4/            # 供 GitHub Release 使用的两个资产 + SHA256SUMS + 发布说明
-```
-
-## 10. 启动与内存（实测）
-
-| 指标 | 实测 | 说明 |
-| --- | --- | --- |
-| Linux 冷启动首帧 | 34–71 ms（多轮 `--smoke`） | 软件渲染环境；与 1.0.3（41–53 ms）同量级 |
-| Linux 解锁后 RSS | VmRSS 174.9 MB / VmHWM 177.2 MB（debug） | 含 Xvfb + Mesa llvmpipe + Noto CJK 字体开销 |
-| 解锁耗时 | 未改动 KDF 参数（Argon2id 64 MiB / t=12），沿用 1.0.3 实测约 0.6 s | 本轮未重新跑 KDF 基准 |
-
-PRD 空闲内存预算 ≤80 MB；软件渲染环境仍不达标，Windows 真机私有工作集未实测（§11）。
-
-## 11. 未验证 / 未覆盖项（如实列出）
-
-1. **Windows 真机**：托盘图标/菜单/双击、关闭到托盘、首次提示、托盘退出、锁屏/休眠与注销事件
-   （`OpenInputDesktop` 轮询）、任务栏与窗口图标外观，均未在 Windows 10/11 实机验证。
-   本轮只保证：可交叉编译、状态机单测通过、exe 资源图标可被 `icotool` 解析、PE 导入表无网络 DLL。
-2. 本环境没有 Wine，未执行 Windows 二进制的运行时冒烟（1.0.3 曾在 Wine 10 下通过）。
-3. 布局矩阵在 Xvfb + Mesa llvmpipe 下执行；字体栅格与 Windows DirectWrite 有差异，逻辑布局一致、
-   观感以真机为准。
-4. 未提供 fatal/启动失败页截图（仅在不可恢复启动异常时出现，本轮未构造出可复现用例）。
-5. `--smoke` 遗留的旧配置污染（1.0.0 写入真实 config.json）仍不修复，仅影响开发/测试环境，
-   删除该 config.json 或用 `--vault` 指定库即可恢复。
-6. 代码签名缺失，SmartScreen 仍会提示未知发布者。
-7. GitHub Actions 工作流未在真实 CI 运行；本轮构建为本地交叉编译。
-
-## 12. 可复现构建
-
-```bash
-# 测试
-cargo test --workspace
-
-# Linux 开发运行
-cargo run -p stillvault-app
-
-# 布局矩阵与页面截图（Xvfb + xdotool + ImageMagick + Pillow）
-./scripts/gui-shots.sh
-
-# 1.0.4 新增功能 GUI 回归
-./scripts/gui-regression-1.0.4.sh
-
-# 既有主流程回归
-./scripts/gui-regression.sh
-
-# Windows x64 产物（mingw-w64 + nsis + zip）
-./scripts/build-windows.sh
-
-# 重新生成图标
-python3 scripts/make-icon.py      # 需要 Pillow
-```
-
-本轮新增的测试用启动参数（不改变默认行为）：`--window-size WxH`、`--ui-scale <1.0|1.5|2.0>`；
-配合 `WINIT_X11_SCALE_FACTOR=1` 可让物理像素 = 逻辑像素 × 缩放，便于逐档验证高 DPI。
-
-## 13. 许可证
-
-MIT，Copyright (c) 2026 DlaoAyu。`LICENSE` 自 v1.0.3 起在仓库根目录；
-1.0.4 已把应用内「关于与安全说明」、便携包 `离线说明.txt`、NSIS 版权信息统一为 MIT，
-1.0.3 遗留的 `License: TBD` 文案问题关闭。
+1. **Windows 10/11 实机未运行**：本轮只在 Wine 10.0 下跑了真实 Windows 二进制。
+   Wine 的消息循环与 Shell 托盘实现与真机存在差异（例如隐藏窗口的 `WM_PAINT`
+   是否派发），因此「隐藏状态点退出」在真机上可能走 1.5s 兜底退出而不是优雅关闭；
+   两种路径都保证进程退出且剪贴板已清空。真机验证步骤见发布说明第 6 节。
+2. **托盘图标外观 / 悬停提示 / 任务栏图标**：Wine 下无法呈现 Windows 通知区域外观，
+   仍以资源校验（7 尺寸 + group icon）与图标预览图代替。
+3. **前台聚焦的极端情况**：`SetForegroundWindow` 受 Windows 前台锁限制，已加
+   `AttachThreadInput` 兜底；若系统策略更严（如被其他应用全屏独占），聚焦可能只到
+   任务栏闪烁级别，属系统限制。
+4. 高 DPI 截图取自 Xvfb + 软件渲染，字体栅格与 Windows 有差异，逻辑布局一致。
+5. 代码签名缺失，SmartScreen 会提示未知发布者。
+6. 隐藏到托盘期间 UI 帧循环基本静止，剪贴板倒计时等依赖 `tick` 的计时会在窗口恢复后
+   继续；托盘「退出」已在托盘线程立即清剪贴板，不受影响。这是 1.0.4 起的既有行为，
+   本轮未改变。
+7. 源码包用 `git archive` 生成（不含 `.git`、`target`），与 1.0.4 的整目录 zip 不同。

@@ -1,0 +1,113 @@
+会话 A：窗口=2097155 冒烟库=/tmp/stillvault-smoke-24028-1798025121436506199/vault.svvault
+基线：运行前已存在冒烟临时目录 0 个
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS B-01 账号行右键菜单可打开，首项「复制密码」写入剪贴板（Smoke#Prod-2026）
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS B-01b 右键菜单「复制用户名」生效（app_rw）
+command: mousemove
+command: click
+command: key
+PASS B-03 Ctrl+C 复制密码生效（Smoke#Prod-2026）
+command: key
+PASS B-03b Ctrl+Shift+C 复制用户名生效（app_rw）
+command: mousemove
+command: click
+command: key
+command: mousemove
+command: click
+command: key
+command: mousemove
+command: click
+PASS B-05 新建系统后详情面板已切换（像素差异 56895），截图确认显示「未选择账号」空态
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+N-02 库文件 sha256 前=69fc46c58fbf60b2d3dbc061c1e4324505352b3aa96e351ccc8001e5c6e1c5c0 后=23c3943a9f7f282535e7c21e7a8863c6b837d9c8d889badb2ab914cfe745a790；备份数 前=2 后=4
+PASS N-02 删除账号已落盘（库哈希变化、生成 .bak 快照、账号列表变化 68486 像素）
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS N-01 库信息页「库文件」复制按钮写入完整库路径（/tmp/stillvault-smoke-24028-1798025121436506199/vault.svvault）
+command: mousemove
+command: click
+PASS N-01b 库信息页「文件指纹」复制按钮写入与库文件一致的 SHA-256（23c3943a9f7f2825…）
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS N-01c 关于页「数据位置 → 密码库」复制按钮写入完整库路径
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+R-01a 库哈希前=23c3943a9f7f282535e7c21e7a8863c6b837d9c8d889badb2ab914cfe745a790 后=896131b9e08d03f72cc26962265aa00f5e89a45d81046c1cddb280a5dceb02ab；备份 4->6；列表/详情像素差异=96115
+PASS R-01a 删除环境已落盘（哈希变化、生成 .bak 快照、列表与详情同步刷新）；截图含「自动生成滚动备份」提示
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS R-01b0 未输入系统名时「永久删除」不可用，库文件未被改写
+command: mousemove
+command: click
+command: key
+command: key
+command: mousemove
+command: click
+R-01b 库哈希前=896131b9e08d03f72cc26962265aa00f5e89a45d81046c1cddb280a5dceb02ab 后=57bd58aec440d4a9817a81393829ebb92b88ff15ee89194c2cf067ac9d2f0c5a；备份 6->8；列表/详情像素差异=184435
+PASS R-01b 删除系统已落盘（输入名称确认后生效、生成 .bak 快照、系统列表与详情同步刷新）
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: type
+Exec arg[0]: Retest-Pass-2026!
+command: mousemove
+command: click
+command: type
+Exec arg[0]: Retest-Pass-2027!
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: key
+command: key
+command: type
+Exec arg[0]: Retest-Pass-2026!
+PASS B-04 确认口令不一致后有错误提示，改正后提示自动清除（区域差异 3616 像素）
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS N-01d 解锁页错误提示复制按钮可用：上次使用的库文件不存在，可能已被移动…
+B-06 退出码=0 临时库 前=0 后=0 配置=0
+PASS B-06 冒烟模式退出后清理临时库且不写真实配置
+
+==== GUI 回归结果：PASS=15 FAIL=0 ====
