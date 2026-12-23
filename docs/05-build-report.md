@@ -63,6 +63,14 @@ dist/StillVault-Setup-1.0.0-x64.exe
 target/x86_64-pc-windows-gnu/release/stillvault.exe
 ```
 
+SHA-256（本次构建）：
+
+```
+684edbf5ab65701966cd0d6185b62d4796c8273e6faeaabf469da408676e87bf  stillvault.exe
+160c6c29364cb21eb816a46fec75672a95421e8411caed8089c5463e87b568b6  StillVault-1.0.0-x64-portable.zip
+a0cc69bf94d2c25877eb29559253a22ca62fe0c51a84e5c2de4de1cef44ddcbd  StillVault-Setup-1.0.0-x64.exe
+```
+
 ## 4. 启动与内存（实测）
 
 ### 4.1 Linux（Xvfb + Mesa llvmpipe 软件渲染）
