@@ -1,0 +1,2 @@
+9d0ee3d81fa1c6e7504c7f630c24ef2ce96a6c7eb802fc0d173efdf536852952  StillVault-Setup-1.0.3-x64.exe
+d2756e5ebe2b965d7bcecbe8c00c461446e1f23248fee99b1c23977600c4cce4  StillVault-1.0.3-x64-portable.zip
