@@ -1,0 +1,60 @@
+PASS B-07 表头与数据列对齐（1280×800 @100%）
+表头列：[[249, 267], [554, 601], [723, 741], [811, 829]]
+数据列：[[248, 313], [554, 629], [702, 713], [722, 777], [818, 829], [854, 865], [890, 900], [926, 937]]
+账号       表头 x= 249  数据 x= 248  偏差=1px  OK
+地址/主机    表头 x= 554  数据 x= 554  偏差=0px  OK
+更新       表头 x= 723  数据 x= 722  偏差=1px  OK
+操作       表头 x= 811  数据 x= 810  偏差=1px  OK
+结论：对齐通过
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: key
+command: key
+PASS B-08 服务名字段绑定值（复制到剪贴板：FINPDB）
+command: key
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS B-09 地址复制写入剪贴板（db.internal）
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: click
+command: click
+command: click
+command: click
+command: mousemove
+command: click
+PASS B-10 关闭行为写入 config.json（minimize_to_tray）
+{  "vault_path": null,  "window": null,  "lock_on_session_lock": true,  "close_behavior": "minimize_to_tray",  "tray_hint_shown": false}
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS B-11 锁屏锁定开关写入 config.json（false）
+command: mousemove
+command: click
+PASS B-12 环境分组截图产出
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+PASS B-14 切换环境后库文件已改写（dc379bad → 3002edfd）
+command: key
+PASS 主流程 Ctrl+C 复制密码（Smoke#Prod-2026）
+========================
+GUI 回归：PASS=8 FAIL=0

@@ -1,0 +1,98 @@
+矩阵 960x640 @100%：窗口 960x640（期望 960x640）
+矩阵 960x640 @150%：窗口 1440x960（期望 1440x960）
+矩阵 960x640 @200%：窗口 1920x1280（期望 1920x1280）
+矩阵 1280x800 @100%：窗口 1280x800（期望 1280x800）
+矩阵 1280x800 @150%：窗口 1920x1200（期望 1920x1200）
+矩阵 1280x800 @200%：窗口 2560x1600（期望 2560x1600）
+矩阵 1440x900 @100%：窗口 1440x900（期望 1440x900）
+矩阵 1440x900 @150%：窗口 2160x1350（期望 2160x1350）
+矩阵 1440x900 @200%：窗口 2880x1800（期望 2880x1800）
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: key
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: click
+command: click
+command: click
+command: click
+command: mousemove
+command: click
+command: click
+command: click
+command: click
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+地址复制剪贴板：[db.internal]
+command: key
+command: key
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: click
+command: click
+command: click
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: mousemove
+command: click
+command: key
+command: getwindowgeometry
+== 截图清单 ==
+01-workspace-data.png
+02-service-name-detail.png
+03-account-form-service-name.png
+04-empty-environment-group.png
+05-account-context-menu.png
+06-toast-address-copied.png
+07-dialog-new-system.png
+08-settings-lock.png
+09-settings-window-tray.png
+10-backup.png
+11-import.png
+12-about.png
+13-lock-mask.png
+14-init-wizard.png
+15-unlock.png
+16-recovery.png
+17-app-icon-titlebar.png
+18-app-icon-sizes.png
+19-account-env-selector.png
+20-account-env-dropdown.png
+21-account-env-switched.png
+workspace-1280x800-100.png
+workspace-1280x800-150.png
+workspace-1280x800-200.png
+workspace-1440x900-100.png
+workspace-1440x900-150.png
+workspace-1440x900-200.png
+workspace-960x640-100.png
+workspace-960x640-150.png
+workspace-960x640-200.png

@@ -327,6 +327,20 @@ pub fn kv_row(ui: &mut Ui, key: &str, value: &str) {
     });
 }
 
+/// 与 `kv_row` 相同，但空值也渲染（1.0.4：服务名等需要明确显示「—」的字段）。
+pub fn kv_row_always(ui: &mut Ui, key: &str, value: &str) {
+    ui.horizontal_top(|ui| {
+        ui.add_sized(
+            Vec2::new(64.0, 20.0),
+            egui::Label::new(RichText::new(key).size(11.0).color(TEXT_3)),
+        );
+        ui.add(
+            egui::Label::new(RichText::new(value).size(12.0).color(TEXT_1))
+                .wrap_mode(egui::TextWrapMode::Wrap),
+        );
+    });
+}
+
 /// 非敏感字段的显式复制按钮（N-01）：不恢复全局文本可选，避免行右键菜单被吞。
 ///
 /// 复制后 1.5 秒内在按钮旁显示「已复制」。

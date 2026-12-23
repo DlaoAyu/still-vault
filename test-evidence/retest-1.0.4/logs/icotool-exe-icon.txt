@@ -1,0 +1,51 @@
+=== icotool (exe) ===
+--icon --index=1 --width=16 --height=16 --bit-depth=32 --palette-size=0
+--icon --index=2 --width=24 --height=24 --bit-depth=32 --palette-size=0
+--icon --index=3 --width=32 --height=32 --bit-depth=32 --palette-size=0
+--icon --index=4 --width=48 --height=48 --bit-depth=32 --palette-size=0
+--icon --index=5 --width=64 --height=64 --bit-depth=32 --palette-size=0
+--icon --index=6 --width=128 --height=128 --bit-depth=32 --palette-size=0
+--icon --index=7 --width=256 --height=256 --bit-depth=32 --palette-size=0
+
+=== 资源组 (exe) ===
+--type=3 --name=1 --language=1033 [type=icon offset=0x3c11c0 size=733]
+--type=3 --name=2 --language=1033 [type=icon offset=0x3c14a0 size=1212]
+--type=3 --name=3 --language=1033 [type=icon offset=0x3c1960 size=1627]
+--type=3 --name=4 --language=1033 [type=icon offset=0x3c1fc0 size=2458]
+--type=3 --name=5 --language=1033 [type=icon offset=0x3c2960 size=3272]
+--type=3 --name=6 --language=1033 [type=icon offset=0x3c3628 size=6766]
+--type=3 --name=7 --language=1033 [type=icon offset=0x3c5098 size=14026]
+--type=14 --name=1 --language=1033 [type=group_icon offset=0x3c8768 size=104]
+
+=== 资源组 (Setup) ===
+--type=14 --name=103 --language=1033 [type=group_icon offset=0x695d0 size=104]
+
+=== 关键字符串 (UTF-16LE) ===
+dCopyright (c) 2018 Source Foundry Authors / Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.HackRegularSourceFoundry: Hack: 2018Hack RegularVersion 3.003;[3114f1256]-release; ttfautohint (v1.7) -l 6 -r 50 -G 200 -x 10 -H 181 -D latn -f latn -m "Hack-Regular-TA.txt" -w G -W -t -X ""Hack-RegularSource FoundrySource Foundry Authorshttps://github.com/source-foundryhttps://github.com/source-foundry/HackThe work in the Hack project is Copyright 2018 Source Foundry Authors and licensed under the MIT License
+MIT License
+
+=== PE 导入表 ===
+	DLL Name: advapi32.dll
+	DLL Name: api-ms-win-core-synch-l1-2-0.dll
+	DLL Name: bcrypt.dll
+	DLL Name: bcryptprimitives.dll
+	DLL Name: dwmapi.dll
+	DLL Name: gdi32.dll
+	DLL Name: imm32.dll
+	DLL Name: kernel32.dll
+	DLL Name: KERNEL32.dll
+	DLL Name: msvcrt.dll
+	DLL Name: ntdll.dll
+	DLL Name: ole32.dll
+	DLL Name: opengl32.dll
+	DLL Name: shell32.dll
+	DLL Name: shlwapi.dll
+	DLL Name: user32.dll
+	DLL Name: uxtheme.dll
+1.0.4                        FOUND
+服务名                    FOUND
+最小化到系统托盘     FOUND
+锁屏 / 休眠时自动锁定 FOUND
+MIT License                  FOUND
+地址已复制              MISSING
+当前构建没有系统托盘 FOUND

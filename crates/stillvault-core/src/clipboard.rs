@@ -5,6 +5,8 @@ use crate::crypto::sha256;
 pub enum ClipLabel {
     Password,
     Username,
+    /// 1.0.4：账号「地址/主机」列与环境下主机的复制。
+    Address,
 }
 
 impl ClipLabel {
@@ -12,6 +14,7 @@ impl ClipLabel {
         match self {
             ClipLabel::Password => "密码",
             ClipLabel::Username => "用户名",
+            ClipLabel::Address => "地址",
         }
     }
 }

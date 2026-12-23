@@ -16,11 +16,13 @@ use stillvault_core::VaultError;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use crate::behavior::{session_event_locks, CloseAction};
 use crate::config::{AppConfig, Args};
 use crate::icons::{paint, Icon};
 use crate::platform;
 use crate::screens;
 use crate::theme::*;
+use crate::tray::{Tray, TrayCommand};
 use crate::widgets::{icon_button, IconClick};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -367,6 +369,8 @@ pub enum Dialog {
         port: String,
         notes: String,
         role: String,
+        /// 1.0.4：仅数据库类型系统使用。
+        service_name: String,
         error: String,
         dirty: bool,
     },
@@ -453,6 +457,10 @@ pub struct App {
     pub instance_lock: Option<std::fs::File>,
     pub vault_sha: Option<[u8; 32]>,
     pub exe_sha: Option<[u8; 32]>,
+    /// 1.0.4：系统托盘（仅 Windows 可用；其他平台为 None）。
+    pub tray: Option<Tray>,
+    /// 1.0.4：由托盘「退出」发起的关闭，不再被「关闭到托盘」策略拦截。
+    pub allow_close: bool,
 }
 
 impl App {
@@ -557,6 +565,8 @@ impl App {
             instance_lock: Some(instance_lock),
             vault_sha: None,
             exe_sha: None,
+            tray: Tray::new(),
+            allow_close: false,
         };
         if app.smoke {
             app.setup_smoke()?;
@@ -608,6 +618,8 @@ impl App {
             dummy("官网后台", "生产", "admin@example.test", "Smoke#Web-2026"),
             dummy("跳板机 10.0.8.21", "生产", "ops", "Smoke#Ops-2026"),
             dummy("NAS 文件库", "生产", "family_admin", "Smoke#Nas-2026"),
+            // 1.0.4：数据库类型 + 服务名，用于验证新增字段的展示与截图。
+            dummy("财务库 Oracle", "生产", "FIN_READ", "Smoke#Fin-2026"),
         ];
         for (i, (sname, ename, user, pw)) in sys_defs.iter().enumerate() {
             let sid = match unlocked.vault.systems.iter().position(|s| &s.name == sname) {
@@ -617,7 +629,7 @@ impl App {
                     unlocked.vault.systems.push(stillvault_core::model::System {
                         id: sid,
                         name: sname.clone(),
-                        system_type: if sname.contains("MySQL") {
+                        system_type: if sname.contains("MySQL") || sname.contains("Oracle") {
                             SystemType::Database
                         } else if sname.contains("NAS") {
                             SystemType::Nas
@@ -656,6 +668,21 @@ impl App {
                     eid
                 }
             };
+            if sname.contains("MySQL") && ename == "测试" {
+                // 1.0.4：补一个没有账号的环境，便于验证「空环境」分组展示。
+                let sys = unlocked.vault.find_system_mut(sid).unwrap();
+                if !sys.environments.iter().any(|e| e.name == "预发") {
+                    sys.environments.push(stillvault_core::model::Environment {
+                        id: Uuid::new_v4(),
+                        name: "预发".into(),
+                        preset: EnvPreset::Staging,
+                        host: String::new(),
+                        notes: String::new(),
+                        sort_order: sys.environments.len() as i64 + 1,
+                        accounts: Vec::new(),
+                    });
+                }
+            }
             let aid = Uuid::new_v4();
             let sealed = stillvault_core::secrets::seal_password(&dek, aid, pw)
                 .map_err(|e| e.to_string())?;
@@ -667,6 +694,12 @@ impl App {
                     password: sealed,
                     url: "db.internal".into(),
                     port: Some(3306),
+                    // 数据库类账号带服务名；其他类型保持为空（字段不展示）。
+                    service_name: if sname.contains("Oracle") {
+                        "FINPDB".to_string()
+                    } else {
+                        String::new()
+                    },
                     notes: "虚构测试备注，不含真实凭据".into(),
                     strength: stillvault_core::generator::estimate_strength(pw),
                     password_updated_at: now,
@@ -1166,6 +1199,52 @@ impl App {
         }
     }
 
+    /// 1.0.4：复制非密码字段（账号地址、环境主机）。
+    ///
+    /// 复用与密码/用户名一致的剪贴板守卫、倒计时清除与 toast 反馈路径。
+    pub fn copy_plain(&mut self, text: String, label: ClipLabel, what: &str) {
+        if text.trim().is_empty() {
+            self.add_toast(format!("没有可复制的{}", what), ToastKind::Info);
+            return;
+        }
+        if let Err(e) = platform::clipboard_set_secure(&text) {
+            self.add_toast(e, ToastKind::Danger);
+            return;
+        }
+        let seconds = self.clipboard_seconds();
+        self.clipboard = Some(ClipboardGuard::new(label, &text, seconds, platform::now_ms()));
+        self.clipboard_expired_handled = false;
+        if seconds == 0 {
+            self.add_toast(
+                format!("{}已复制。剪贴板自动清除已关闭，请使用后手动清理。", what),
+                ToastKind::Danger,
+            );
+        } else {
+            self.add_toast(
+                format!("{}已复制，{} 秒后自动清除剪贴板", what, seconds),
+                ToastKind::Success,
+            );
+        }
+    }
+
+    pub fn copy_url(&mut self, id: Uuid) {
+        let url = self
+            .vault()
+            .and_then(|v| v.find_account(id))
+            .map(|(_, _, a)| a.url.clone())
+            .unwrap_or_default();
+        self.copy_plain(url, ClipLabel::Address, "地址");
+    }
+
+    pub fn copy_host(&mut self, env_id: Uuid) {
+        let host = self
+            .vault()
+            .and_then(|v| v.find_environment(env_id))
+            .map(|(_, e)| e.host.clone())
+            .unwrap_or_default();
+        self.copy_plain(host, ClipLabel::Address, "主机地址");
+    }
+
     pub fn toggle_reveal(&mut self, id: Uuid, ctx_time: f64) {
         if self.revealed.as_ref().map(|r| r.account_id) == Some(id) {
             self.clear_reveal();
@@ -1227,7 +1306,13 @@ impl App {
         }
 
         // 休眠/恢复检测：两次帧间隔过大视为系统挂起，按安全策略锁定。
-        if self.last_frame.elapsed() > Duration::from_secs(120) && self.unlocked.is_some() {
+        // 1.0.4：是否锁定由「锁屏/休眠时自动锁定」开关（config）控制，默认开启。
+        let lock_on_session = self.cfg.lock_on_session_lock;
+        if session_event_locks(
+            lock_on_session,
+            self.unlocked.is_some(),
+            self.last_frame.elapsed() > Duration::from_secs(120),
+        ) {
             self.lock_now(LockReason::System);
         }
         self.last_frame = Instant::now();
@@ -1260,7 +1345,11 @@ impl App {
             if minimized && lock_on_min {
                 self.lock_now(LockReason::System);
             }
-            if self.session_lock_flag.load(Ordering::SeqCst) {
+            if session_event_locks(
+                lock_on_session,
+                true,
+                self.session_lock_flag.load(Ordering::SeqCst),
+            ) {
                 self.lock_now(LockReason::System);
             }
             let idle_limit = Duration::from_secs(self.auto_lock_minutes() as u64 * 60);
@@ -1323,6 +1412,55 @@ impl App {
                 x: Some(rect.left()),
                 y: Some(rect.top()),
             });
+        }
+
+        self.handle_tray_commands(ctx);
+        self.handle_close_request(ctx);
+    }
+
+    /// 1.0.4：处理托盘菜单指令（仅 Windows 会收到）。
+    fn handle_tray_commands(&mut self, ctx: &egui::Context) {
+        let Some(tray) = &self.tray else { return };
+        let commands = tray.poll();
+        for cmd in commands {
+            match cmd {
+                TrayCommand::ShowWindow => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    platform::focus_existing_window();
+                }
+                TrayCommand::Quit => {
+                    // 托盘退出走安全流程：先锁定并清空敏感状态，再真正关闭窗口。
+                    self.lock_now(LockReason::Manual);
+                    let _ = platform::clear_clipboard();
+                    self.allow_close = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
+    }
+
+    /// 1.0.4：关闭按钮行为。设置为「最小化到系统托盘」时取消关闭并隐藏窗口。
+    fn handle_close_request(&mut self, ctx: &egui::Context) {
+        if self.allow_close || !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        let tray_available = self.tray.as_ref().map(|t| t.available()).unwrap_or(false);
+        match crate::behavior::resolve_close(self.cfg.close_behavior, tray_available) {
+            CloseAction::Quit => {}
+            CloseAction::HideToTray => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                if !self.cfg.tray_hint_shown {
+                    self.cfg.tray_hint_shown = true;
+                    self.cfg.save();
+                    self.add_toast(
+                        "静匣已最小化到系统托盘，双击托盘图标可重新打开。",
+                        ToastKind::Info,
+                    );
+                }
+            }
         }
     }
 
@@ -1436,7 +1574,7 @@ impl App {
     }
 
     pub fn open_account_form(&mut self, system_id: Uuid, env_id: Uuid, edit: Option<Uuid>) {
-        let (username, password, url, port, notes, role, show_pw) = if let Some(id) = edit {
+        let (username, password, url, port, notes, role, service_name, show_pw) = if let Some(id) = edit {
             let dek = self.unlocked.as_ref().map(|u| *u.dek);
             let (a, env_name) = self
                 .vault()
@@ -1448,6 +1586,7 @@ impl App {
                             id,
                             username: String::new(),
                             role: String::new(),
+                            service_name: String::new(),
                             password: stillvault_core::secrets::SealedSecret::empty(),
                             url: String::new(),
                             port: None,
@@ -1474,10 +1613,12 @@ impl App {
                 a.port.map(|p| p.to_string()).unwrap_or_default(),
                 a.notes,
                 a.role,
+                a.service_name,
                 false,
             )
         } else {
             (
+                String::new(),
                 String::new(),
                 String::new(),
                 String::new(),
@@ -1498,6 +1639,7 @@ impl App {
             port,
             notes,
             role,
+            service_name,
             error: String::new(),
             dirty: false,
         });
@@ -1578,7 +1720,8 @@ impl App {
                 ui.horizontal_centered(|ui| {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
                     ui.painter().rect_filled(r, Rounding::same(6.0), BRAND_600);
-                    paint(ui.painter(), r.shrink(4.0), Icon::Vault, Color32::WHITE);
+                    // 1.0.4：标题栏标记与 exe/窗口图标统一为「盾 + 锁」中的盾形剪影。
+                    paint(ui.painter(), r.shrink(4.0), Icon::Shield, Color32::WHITE);
                     ui.add_space(2.0);
                     ui.label(RichText::new("静匣 StillVault").size(12.0).strong());
                     let _ = ui.allocate_exact_size(Vec2::new(1.0, 14.0), egui::Sense::hover());
@@ -1917,6 +2060,7 @@ mod tests {
                     id: account_id,
                     username: "app_rw".into(),
                     role: String::new(),
+                    service_name: String::new(),
                     password: sealed,
                     url: String::new(),
                     port: None,
@@ -2095,6 +2239,84 @@ mod tests {
         let reopened =
             stillvault_core::format::unlock(&store.read().unwrap(), "pw-test").unwrap();
         assert_eq!(reopened.vault.systems[0].name, "改过的名字");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 1.0.4：账号在同一系统内切换环境后，分组、计数与详情同步；重开库仍在新环境。
+    #[test]
+    fn account_env_switch_persists_and_regroups() {
+        use stillvault_core::model::Environment;
+        let dir = std::env::temp_dir().join(format!("sv-env-{}", Uuid::new_v4()));
+        let (store, mut u, account_id) = seeded_store(&dir);
+        let system_id = u.vault.systems[0].id;
+        let original_env = u.vault.systems[0].environments[0].id;
+        let new_env = Uuid::new_v4();
+        update_transactional(&mut u, &store, "新增环境", |u| {
+            let sys = u.vault.find_system_mut(system_id).unwrap();
+            sys.environments.push(Environment {
+                id: new_env,
+                name: "预发".into(),
+                preset: EnvPreset::Staging,
+                host: String::new(),
+                notes: String::new(),
+                sort_order: 2,
+                accounts: Vec::new(),
+            });
+            Ok(())
+        })
+        .unwrap();
+        let bytes = update_transactional(&mut u, &store, "切换账号环境", |u| {
+            u.vault.move_account_to_env(account_id, new_env)
+        })
+        .unwrap();
+        assert_eq!(u.vault.find_environment(original_env).unwrap().1.accounts.len(), 0);
+        assert_eq!(u.vault.find_environment(new_env).unwrap().1.accounts.len(), 1);
+
+        let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
+        let (_, env, acc) = reopened.vault.find_account(account_id).unwrap();
+        assert_eq!(env.id, new_env, "重开库后账号应在新环境");
+        assert_eq!(acc.username, "app_rw");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 1.0.4：切换环境失败（目标环境不存在）时，内存与磁盘都保持原状。
+    #[test]
+    fn account_env_switch_failure_keeps_vault() {
+        let dir = std::env::temp_dir().join(format!("sv-envfail-{}", Uuid::new_v4()));
+        let (store, mut u, account_id) = seeded_store(&dir);
+        let before = serde_json::to_string(&u.vault).unwrap();
+        let err = update_transactional(&mut u, &store, "切换账号环境", |u| {
+            u.vault.move_account_to_env(account_id, Uuid::new_v4())
+        });
+        assert!(err.is_err());
+        assert_eq!(before, serde_json::to_string(&u.vault).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 1.0.4：服务名写入走事务路径，保存后可读回；清空后同样落盘。
+    #[test]
+    fn service_name_persists_and_clears() {
+        let dir = std::env::temp_dir().join(format!("sv-svc-{}", Uuid::new_v4()));
+        let (store, mut u, account_id) = seeded_store(&dir);
+        let bytes = update_transactional(&mut u, &store, "单元测试", |u| {
+            let a = u.vault.find_account_mut(account_id).unwrap();
+            a.service_name = "ORCLPDB1".into();
+            Ok(())
+        })
+        .unwrap();
+        let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
+        let (_, _, a) = reopened.vault.find_account(account_id).unwrap();
+        assert_eq!(a.service_name, "ORCLPDB1", "服务名应已落盘");
+
+        let bytes = update_transactional(&mut u, &store, "单元测试", |u| {
+            let a = u.vault.find_account_mut(account_id).unwrap();
+            a.service_name.clear();
+            Ok(())
+        })
+        .unwrap();
+        let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
+        let (_, _, a) = reopened.vault.find_account(account_id).unwrap();
+        assert!(a.service_name.is_empty(), "清空后应落盘为空");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

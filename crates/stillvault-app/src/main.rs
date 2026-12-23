@@ -5,11 +5,13 @@
 )]
 
 mod app;
+mod behavior;
 mod config;
 mod icons;
 mod platform;
 mod screens;
 mod theme;
+mod tray;
 mod widgets;
 
 use eframe::egui;
@@ -52,7 +54,8 @@ fn main() -> eframe::Result<()> {
         .with_title(platform::APP_TITLE)
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([960.0, 640.0])
-        .with_app_id("stillvault");
+        .with_app_id("stillvault")
+        .with_icon(window_icon());
     if let Some(w) = &cfg.window {
         viewport = viewport.with_inner_size([w.width.max(960.0), w.height.max(640.0)]);
         if let (Some(x), Some(y)) = (w.x, w.y) {
@@ -61,17 +64,25 @@ fn main() -> eframe::Result<()> {
             }
         }
     }
+    if let Some((w, h)) = args.window_size {
+        // 截图/回归时尺寸必须精确，不被上次保存的窗口状态覆盖。
+        viewport = viewport.with_inner_size([w, h]);
+    }
     let options = eframe::NativeOptions {
         viewport,
         vsync: true,
         ..Default::default()
     };
 
+    let ui_scale = args.ui_scale;
     let app_args = args;
     let result = eframe::run_native(
         platform::APP_TITLE,
         options,
         Box::new(move |cc| {
+            if let Some(scale) = ui_scale {
+                cc.egui_ctx.set_zoom_factor(scale);
+            }
             let app = app::App::new(cc, app_args, instance_lock)
                 .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
             Ok(Box::new(app) as Box<dyn eframe::App>)
@@ -81,4 +92,25 @@ fn main() -> eframe::Result<()> {
         let _ = std::fs::remove_dir_all(dir);
     }
     result
+}
+
+/// 窗口/任务栏图标：解码内嵌 PNG（256×256），与 exe 资源、安装包使用同一份设计。
+fn window_icon() -> egui::IconData {
+    const PNG: &[u8] = include_bytes!("../../../assets/icon-256.png");
+    match image::load_from_memory(PNG) {
+        Ok(img) => {
+            let rgba = img.to_rgba8();
+            let (width, height) = rgba.dimensions();
+            egui::IconData {
+                rgba: rgba.into_raw(),
+                width,
+                height,
+            }
+        }
+        Err(_) => egui::IconData {
+            rgba: vec![0; 4],
+            width: 1,
+            height: 1,
+        },
+    }
 }

@@ -7,7 +7,7 @@ use stillvault_core::generator::{
 use stillvault_core::model::{
     now_unix, Account, EnvPreset, Environment, System, SystemType, MAX_ACCOUNT_NOTES,
     MAX_ENV_NAME, MAX_HOST, MAX_PASSWORD, MAX_ROLE, MAX_SYSTEM_NAME, MAX_SYSTEM_NOTES, MAX_URL,
-    MAX_USERNAME,
+    MAX_SERVICE_NAME, MAX_USERNAME,
 };
 use uuid::Uuid;
 
@@ -298,17 +298,28 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
             port,
             notes,
             role,
+            service_name,
             error,
             dirty,
         } => {
-            let (system_name, env_name, env_preset) = app
+            // 1.0.4：账号可在同一系统内切换环境；这里给出该系统全部环境供选择。
+            let (system_name, envs, is_database) = app
                 .vault()
                 .and_then(|v| {
                     let s = v.find_system(*system_id)?;
-                    let e = s.environments.iter().find(|e| e.id == *env_id)?;
-                    Some((s.name.clone(), e.name.clone(), e.preset))
+                    let envs = s
+                        .environments
+                        .iter()
+                        .map(|e| (e.id, e.name.clone(), e.preset))
+                        .collect::<Vec<_>>();
+                    Some((s.name.clone(), envs, s.system_type == SystemType::Database))
                 })
                 .unwrap_or_default();
+            let (env_name, env_preset) = envs
+                .iter()
+                .find(|(id, _, _)| id == env_id)
+                .map(|(_, n, p)| (n.clone(), *p))
+                .unwrap_or_else(|| ("未选择环境".to_string(), EnvPreset::Production));
             close_req = close_req || modal(
                 ctx,
                 "account_form",
@@ -316,8 +327,31 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                 560.0,
                 |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("{} › {}", system_name, env_name)).size(11.0).color(TEXT_3));
+                        ui.label(
+                            RichText::new(format!("{} ›", system_name))
+                                .size(11.0)
+                                .color(TEXT_3),
+                        );
+                        egui::ComboBox::from_id_salt("account_env")
+                            .selected_text(env_name.clone())
+                            .width(150.0)
+                            .show_ui(ui, |ui| {
+                                for (eid, ename, _) in &envs {
+                                    if ui.selectable_label(*env_id == *eid, ename).clicked()
+                                        && *env_id != *eid
+                                    {
+                                        *env_id = *eid;
+                                        *dirty = true;
+                                        error.clear();
+                                    }
+                                }
+                            });
                         widgets::env_chip(ui, env_preset, &env_name);
+                        ui.label(
+                            RichText::new("切换环境后保存即生效（仅限同一系统）")
+                                .size(10.0)
+                                .color(TEXT_4),
+                        );
                     });
                     ui.add_space(12.0);
                     ui.horizontal_top(|ui| {
@@ -377,6 +411,28 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 *dirty = true;
                                 error.clear();
                             }
+                            // 1.0.4：仅数据库类型系统提供「服务名」，其他类型不显示该字段。
+                            if is_database {
+                                ui.add_space(12.0);
+                                widgets::field_label(
+                                    ui,
+                                    "服务名",
+                                    false,
+                                    "Service Name，可留空",
+                                );
+                                if widgets::text_input(
+                                    ui,
+                                    service_name,
+                                    "例如 ORCLPDB1",
+                                    false,
+                                    false,
+                                )
+                                .changed()
+                                {
+                                    *dirty = true;
+                                    error.clear();
+                                }
+                            }
                             ui.add_space(12.0);
                             widgets::field_label(ui, "备注", false, "最多 4000 字");
                             if widgets::multiline_input(ui, notes, "仅内网、定期轮换…", 5).changed() {
@@ -402,6 +458,8 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 problem = Some("地址超过 500 个字符");
                             } else if role.chars().count() > MAX_ROLE {
                                 problem = Some("角色说明超过 120 个字符");
+                            } else if service_name.chars().count() > MAX_SERVICE_NAME {
+                                problem = Some("服务名超过 120 个字符");
                             } else if notes.chars().count() > MAX_ACCOUNT_NOTES {
                                 problem = Some("备注超过 4000 个字符");
                             }
@@ -428,6 +486,11 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 let user_s = username.trim().to_string();
                                 let role_s = role.trim().to_string();
                                 let url_s = url.trim().to_string();
+                                let service_s = if is_database {
+                                    service_name.trim().to_string()
+                                } else {
+                                    String::new()
+                                };
                                 let notes_s = notes.clone();
                                 // R-01：密码先加密进副本，落盘成功后才提交内存与选中项。
                                 let saved = app.commit_update("保存账号", |u| {
@@ -435,16 +498,20 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                     let sealed = stillvault_core::secrets::seal_password(
                                         &dek, id, password,
                                     )?;
-                                    if let Some(existing) = u.vault.find_account_mut(id) {
+                                    if u.vault.find_account(id).is_some() {
+                                        let existing = u.vault.find_account_mut(id).unwrap();
                                         existing.username = user_s.clone();
                                         existing.role = role_s.clone();
                                         existing.password = sealed;
                                         existing.url = url_s.clone();
                                         existing.port = pv;
+                                        existing.service_name = service_s.clone();
                                         existing.notes = notes_s.clone();
                                         existing.strength = strength;
                                         existing.password_updated_at = now;
                                         existing.updated_at = now;
+                                        // 1.0.4：同一系统内切换环境，仍走副本事务；环境不存在时整体回滚。
+                                        u.vault.move_account_to_env(id, *env_id)?;
                                     } else if let Some(env) = u.vault.find_environment_mut(*env_id) {
                                         env.accounts.push(Account {
                                             id,
@@ -453,6 +520,7 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                             password: sealed,
                                             url: url_s.clone(),
                                             port: pv,
+                                            service_name: service_s.clone(),
                                             notes: notes_s.clone(),
                                             strength,
                                             password_updated_at: now,
@@ -464,6 +532,8 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
                                 });
                                 if saved {
                                     app.selection.account = Some(id);
+                                    // 选中项同步到新环境，避免详情显示的环境与分组不一致。
+                                    app.selection.env = Some(*env_id);
                                     wipe(password);
                                     app.add_toast("账号已保存", ToastKind::Success);
                                     keep = false;

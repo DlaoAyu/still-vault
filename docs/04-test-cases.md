@@ -368,3 +368,42 @@
 - **未发现遗漏的用户写路径**；仅 `--smoke` 播种路径（`app.rs:591-680`）仍直接构造内存后落盘，属一次性创建丢弃型冒烟库，不涉及用户数据（建议在审计表补一行说明）。
 
 
+
+---
+
+## 1.0.4 新增用例（2026-12-23）
+
+> 覆盖 1.0.4 的 4 项实机反馈 + 3 项追加需求。执行环境：Linux Xvfb（`WINIT_X11_SCALE_FACTOR=1`，
+> 物理像素 = 逻辑像素 × 缩放），脚本 `scripts/gui-shots.sh`、`scripts/gui-regression-1.0.4.sh`，
+> 证据 `test-evidence/retest-1.0.4/`。
+
+| ID | 用例 | 预期 | 结果 | 证据 |
+| --- | --- | --- | --- | --- |
+| TC-156 | 960×640 @100% 三栏工作区 | 无贴边/截断/重叠；窄窗口隐藏地址列但详情可查 | 通过 | `screenshots/workspace-960x640-100.png` |
+| TC-157 | 1280×800 @100% | 三栏完整、环境分组清晰 | 通过 | `screenshots/workspace-1280x800-100.png` |
+| TC-158 | 1440×900 @100% | 同上，内容区留白一致 | 通过 | `screenshots/workspace-1440x900-100.png` |
+| TC-159 | 960×640/1280×800/1440×900 @150% | 高 DPI 下逻辑布局不变、不截断 | 通过 | `screenshots/workspace-*-150.png`（3 张） |
+| TC-160 | 960×640/1280×800/1440×900 @200% | 同上 | 通过 | `screenshots/workspace-*-200.png`（3 张） |
+| TC-161 | 表头与数据列对齐 | 四列偏差 ≤3px | 通过 | `regression/B-07-alignment.txt`（1/0/1/1 px） |
+| TC-162 | 200% 下表头对齐 | 四列偏差 ≤3px | 通过 | 本轮运行 `check-table-alignment.py --scale 2.0` |
+| TC-163 | 账号「地址/主机」复制 | 剪贴板内容 = `db.internal`，Toast 提示 20 秒清除 | 通过 | `regression/B-09-*.png`、日志剪贴板断言 |
+| TC-164 | 环境主机复制 | 主机旁复制按钮写入同一路径（ClipboardGuard） | 通过 | `02-service-name-detail.png`（按钮可见）+ 代码路径复用 |
+| TC-165 | 环境分组可辨识 | 卡片边框 + 组间距 + 标题栏背景 + 主题色竖条，至少两种手段 | 通过 | `screenshots/04-empty-environment-group.png`、`regression/B-12-*.png` |
+| TC-166 | 空环境状态 | 显示「这个环境还没有账号。新建账号」，卡片不塌陷 | 通过 | `screenshots/04-empty-environment-group.png` |
+| TC-167 | 锁屏/休眠开关默认开启 | 设置页默认勾选；旧配置升级后仍为开启 | 通过 | 单元测试 `old_config_defaults_keep_previous_behavior`；`08-settings-lock.png` |
+| TC-168 | 关闭锁屏/休眠锁定 | `config.json` 写入 `lock_on_session_lock: false`；空闲锁定不受影响 | 通过 | `regression/B-11-*`、单元测试 `session_lock_respects_toggle` |
+| TC-169 | 关闭行为默认「直接退出」 | 旧配置升级后仍为退出 | 通过 | 单元测试 `old_config_defaults_keep_previous_behavior` |
+| TC-170 | 关闭行为切到托盘并持久化 | `config.json` 写入 `minimize_to_tray` | 通过 | `regression/B-10-close-behavior.png`、日志 grep |
+| TC-171 | 无托盘平台降级 | 选择托盘后如实提示「当前构建没有系统托盘，关闭时仍会直接退出」 | 通过 | 单元测试 `tray_behavior_hides_only_when_tray_available` |
+| TC-172 | 托盘菜单映射 | 菜单项 1/2 分别对应显示主窗口/退出；未知项忽略 | 通过 | 单元测试 `tray_menu_items_map_to_actions` |
+| TC-173 | 应用图标资源 | exe 内含 16/24/32/48/64/128/256 七个尺寸 + group icon | 通过 | `logs/icotool-exe-icon.txt` |
+| TC-174 | 服务名保存/读取/清空 | 数据库账号写入后重开仍在；清空后为空 | 通过 | `app::tests::service_name_persists_and_clears`、`03-account-form-service-name.png` |
+| TC-175 | 服务名旧库兼容 | 无该字段的库正常解析为空并通过校验 | 通过 | `model::service_name_tests::old_library_without_service_name_still_loads` |
+| TC-176 | 服务名仅数据库类型出现 | 非数据库系统表单无该字段，详情不显示 | 通过 | 代码分支 `is_database`；`03-account-form-service-name.png`（数据库）/ 官网后台截图 |
+| TC-177 | 1.0.4 回归不破坏既有主流程 | 既有 15 项 GUI 断言全部通过 | 通过 | `test-evidence/retest-1.0.4/legacy/logs/gui-regression.log` |
+| TC-178 | 账号切换环境入口 | 编辑弹窗顶部环境下拉列出该系统 3 个环境，环境必填 | 通过 | `screenshots/19-account-env-selector.png`、`20-account-env-dropdown.png` |
+| TC-179 | 切换环境后分组与计数同步 | 生产 1→0、测试 1→2；账号行移动；详情「环境」同步 | 通过 | `screenshots/21-account-env-switched.png`、`regression/B-14-account-env-switched.png` |
+| TC-180 | 切换环境持久化 | 库文件哈希变化；重开库账号仍在新环境 | 通过 | `app::tests::account_env_switch_persists_and_regroups`、B-14 哈希断言 |
+| TC-181 | 取消编辑不改变环境 | 关闭弹窗不改库、分组不变 | 通过 | 单元测试（对话框取消不调用 `commit_update`）+ 代码审查 |
+| TC-182 | 无效/跨系统环境 | 返回校验错误，库与内存保持原状 | 通过 | `model::env_move_tests::move_account_to_unknown_environment_is_rejected`、`move_account_across_systems_is_rejected`、`app::tests::account_env_switch_failure_keeps_vault` |
+| TC-183 | 旧库兼容（切换环境后） | 序列化/反序列化往返通过，无新增必填字段 | 通过 | `model::env_move_tests::moved_account_round_trips_through_json` |

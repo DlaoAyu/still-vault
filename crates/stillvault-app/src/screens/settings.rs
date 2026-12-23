@@ -115,6 +115,7 @@ fn render_lock_settings(app: &mut App, ui: &mut egui::Ui) {
         .vault()
         .map(|v| v.settings.lock_on_minimize)
         .unwrap_or(false);
+    let mut session_lock = app.cfg.lock_on_session_lock;
     let mut save = false;
 
     card(ui, |ui| {
@@ -210,18 +211,37 @@ fn render_lock_settings(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("系统锁屏 / 休眠").size(13.0).strong());
+                ui.label(RichText::new("锁屏 / 休眠时自动锁定").size(13.0).strong());
                 ui.label(
-                    RichText::new("Windows 锁屏、休眠或恢复后自动锁定；此行为固定开启。")
-                        .size(11.0)
-                        .color(TEXT_3),
+                    RichText::new(
+                        "Windows 锁屏、休眠或注销后立即锁定（默认开启）。关闭后系统事件不再触发锁定；空闲自动锁定仍独立生效。",
+                    )
+                    .size(11.0)
+                    .color(TEXT_3),
                 );
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new("固定开启").size(11.0).color(SUCCESS_700));
+                let mut checked = session_lock;
+                if ui.checkbox(&mut checked, "").changed() {
+                    session_lock = checked;
+                }
             });
         });
     });
+
+    if session_lock != app.cfg.lock_on_session_lock {
+        // 1.0.4：该开关是应用级设置，走 AppConfig 的原子持久化路径（tmp + rename）。
+        app.cfg.lock_on_session_lock = session_lock;
+        app.cfg.save();
+        app.add_toast(
+            if session_lock {
+                "已开启：锁屏/休眠时自动锁定"
+            } else {
+                "已关闭：锁屏/休眠时不再自动锁定（空闲锁定仍生效）"
+            },
+            ToastKind::Success,
+        );
+    }
 
     ui.horizontal(|ui| {
         if widgets::button(ui, "立即锁定", BtnKind::Secondary, true, 96.0).clicked() {
@@ -245,6 +265,96 @@ fn render_lock_settings(app: &mut App, ui: &mut egui::Ui) {
             app.add_toast("设置已保存", ToastKind::Success);
         }
     }
+
+    ui.add_space(22.0);
+    render_window_settings(app, ui);
+}
+
+/// 1.0.4：窗口最小化/关闭行为。
+fn render_window_settings(app: &mut App, ui: &mut egui::Ui) {
+    section_title(
+        ui,
+        "窗口与托盘",
+        "最小化后仍保留在任务栏。关闭按钮的行为可以自行选择，设置立即生效并写入 config.json。",
+    );
+    let mut behavior = app.cfg.close_behavior;
+    let tray_available = app.tray.is_some();
+    card(ui, |ui| {
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("关闭按钮行为").size(13.0).strong());
+                ui.label(
+                    RichText::new(
+                        "「最小化到系统托盘」会把窗口隐藏到任务栏右下角的托盘区，程序继续在后台运行。",
+                    )
+                    .size(11.0)
+                    .color(TEXT_3),
+                );
+            });
+        });
+        ui.add_space(8.0);
+        for (value, label, desc) in [
+            (
+                crate::config::CloseBehavior::Quit,
+                "直接退出",
+                "点击关闭立即退出程序（默认，与 1.0.3 一致）。",
+            ),
+            (
+                crate::config::CloseBehavior::MinimizeToTray,
+                "最小化到系统托盘",
+                "点击关闭隐藏窗口；托盘菜单可显示主窗口或退出静匣。",
+            ),
+        ] {
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut behavior, value, "");
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(label).size(12.0).strong().color(TEXT_1));
+                    ui.label(RichText::new(desc).size(11.0).color(TEXT_3));
+                });
+            });
+            ui.add_space(6.0);
+        }
+        if !tray_available {
+            widgets::notice(
+                ui,
+                NoticeKind::Neutral,
+                "当前构建没有系统托盘（仅在 Windows 上提供）。若选择「最小化到系统托盘」，关闭时会退化为直接退出，不会留下无法找回的后台进程。",
+            );
+        }
+    });
+
+    if behavior != app.cfg.close_behavior {
+        app.cfg.close_behavior = behavior;
+        app.cfg.save();
+        if behavior == crate::config::CloseBehavior::MinimizeToTray && !tray_available {
+            // 偏好照常保存（换到 Windows 后立即生效），但在无托盘的构建上如实提示会退化为退出。
+            app.add_toast(
+                "已保存偏好：当前构建没有系统托盘，关闭时仍会直接退出",
+                ToastKind::Info,
+            );
+        } else {
+            app.add_toast(
+                format!("关闭按钮行为已设为：{}", behavior.label()),
+                ToastKind::Success,
+            );
+        }
+    }
+
+    ui.add_space(12.0);
+    ui.horizontal(|ui| {
+        if widgets::button(ui, "隐藏到托盘试试", BtnKind::Secondary, tray_available, 132.0)
+            .clicked()
+        {
+            if app.tray.is_some() {
+                app.cfg.close_behavior = crate::config::CloseBehavior::MinimizeToTray;
+                app.cfg.save();
+                app.add_toast("已隐藏到托盘，双击托盘图标可重新打开", ToastKind::Info);
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            }
+        }
+        ui.label(RichText::new("托盘菜单：显示主窗口 / 退出静匣").size(10.0).color(TEXT_4));
+    });
 }
 
 fn render_backup_settings(app: &mut App, ui: &mut egui::Ui) {

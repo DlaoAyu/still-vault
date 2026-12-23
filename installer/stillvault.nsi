@@ -1,7 +1,8 @@
 ; 静匣 StillVault 1.0.1 Windows x64 安装包脚本（NSIS 3）
 ; 完全离线安装：不下载任何组件、不检查更新、不写联网配置。
 ; 用法（Linux 交叉编译或 Windows 原生）：
-;   makensis -DVERSION=1.0.0 -DSRCEXE=target/x86_64-pc-windows-gnu/release/stillvault.exe installer/stillvault.nsi
+;   makensis -DVERSION=1.0.4 -DSRCEXE=target/x86_64-pc-windows-gnu/release/stillvault.exe \
+;     -DICON=$PWD/assets/stillvault.ico installer/stillvault.nsi
 
 Unicode true
 !include "MUI2.nsh"
@@ -15,6 +16,10 @@ Unicode true
 !endif
 !ifndef OUTFILE
   !define OUTFILE "dist/StillVault-Setup-${VERSION}-x64.exe"
+!endif
+; 1.0.4：安装包/卸载程序图标与 exe、快捷方式保持同一套设计。
+!ifndef ICON
+  !define ICON "assets/stillvault.ico"
 !endif
 
 !define APP_NAME "静匣 StillVault"
@@ -36,11 +41,11 @@ VIAddVersionKey "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey "FileVersion" "${VERSION}.0"
 VIAddVersionKey "ProductVersion" "${VERSION}.0"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
-VIAddVersionKey "LegalCopyright" "License: TBD"
+VIAddVersionKey "LegalCopyright" "MIT License, Copyright (c) 2026 DlaoAyu"
 
 !define MUI_ABORTWARNING
-!define MUI_ICON "${NSISDIR}\Contrib\Graphics\Icons\modern-install.ico"
-!define MUI_UNICON "${NSISDIR}\Contrib\Graphics\Icons\modern-uninstall.ico"
+!define MUI_ICON "${ICON}"
+!define MUI_UNICON "${ICON}"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -58,7 +63,7 @@ Section "主程序" SecMain
   FileWrite $0 "静匣 StillVault ${VERSION}$\r$\n"
   FileWrite $0 "本程序完全离线运行：不联网、无遥测、无自动更新。$\r$\n"
   FileWrite $0 "主密码无法找回，请自行妥善备份库文件与主密码。$\r$\n"
-  FileWrite $0 "License: TBD$\r$\n"
+  FileWrite $0 "License: MIT (Copyright (c) 2026 DlaoAyu)$\r$\n"
   FileClose $0
 
   WriteRegStr HKLM "Software\${APP_ID}" "InstallDir" "$INSTDIR"

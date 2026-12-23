@@ -187,14 +187,14 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
 
                             card(ui, "许可证", |ui| {
                                 ui.label(
-                                    RichText::new("License: TBD")
+                                    RichText::new("MIT License")
                                         .size(13.0)
                                         .strong()
                                         .color(TEXT_1),
                                 );
                                 ui.label(
                                     RichText::new(
-                                        "当前版本默认私有，许可证待权利人确定。源码与二进制在许可证明确前不应对外再分发。",
+                                        "Copyright (c) 2026 DlaoAyu。可自由使用、修改与再分发，需保留版权与许可声明。完整文本见仓库根目录 LICENSE。",
                                     )
                                     .size(11.0)
                                     .color(TEXT_2),

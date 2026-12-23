@@ -52,6 +52,19 @@ pub const SCREEN_BG: Color32 = Color32::from_rgb(0xDD, 0xE2, 0xE1);
 pub const TITLEBAR_H: f32 = 40.0;
 pub const COMMANDBAR_H: f32 = 52.0;
 
+// 1.0.4 布局基线：统一页面外边距、卡片内边距与分组间距，
+// 避免内容贴边、分组之间糊成一片。
+/// 页面内容区左右外边距（三栏工作区、设置、备份、导入、关于等共用）。
+pub const PAGE_PAD_X: f32 = 16.0;
+/// 页面内容区上下外边距。
+pub const PAGE_PAD_Y: f32 = 16.0;
+/// 卡片/分组容器内边距。
+pub const CARD_PAD: f32 = 14.0;
+/// 分组之间的垂直间距。
+pub const GROUP_GAP: f32 = 12.0;
+/// 表单字段之间的间距。
+pub const FIELD_GAP: f32 = 12.0;
+
 pub const FONT_SANS: &str = "stillvault-cjk";
 pub const FONT_MONO: &str = "stillvault-mono";
 

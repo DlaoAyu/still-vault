@@ -25,6 +25,10 @@ enum WsAction {
     DeleteAccount(Uuid),
     CopyPwd(Uuid),
     CopyUser(Uuid),
+    /// 1.0.4：账号「地址 / 主机」列复制。
+    CopyUrl(Uuid),
+    /// 1.0.4：环境主机复制。
+    CopyHost(Uuid),
     Reveal(Uuid),
     MoveSystem(Uuid, i32),
     SortByName,
@@ -46,7 +50,13 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
             .frame(
                 egui::Frame::none()
                     .fill(SURFACE_2)
-                    .stroke(Stroke::new(1.0, BORDER_1)),
+                    .stroke(Stroke::new(1.0, BORDER_1))
+                    .inner_margin(Margin {
+                        left: 6.0,
+                        right: 6.0,
+                        top: 0.0,
+                        bottom: 0.0,
+                    }),
             )
             .show(ctx, |ui| {
                 render_system_pane(app, ui, &mut action);
@@ -65,7 +75,16 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
     }
 
     egui::CentralPanel::default()
-        .frame(egui::Frame::none().fill(SURFACE_1))
+        .frame(
+            egui::Frame::none()
+                .fill(SURFACE_1)
+                .inner_margin(Margin {
+                    left: PAGE_PAD_X,
+                    right: PAGE_PAD_X,
+                    top: 0.0,
+                    bottom: 0.0,
+                }),
+        )
         .show(ctx, |ui| {
             if empty_library {
                 ui.add_space(60.0);
@@ -138,6 +157,8 @@ pub fn render(app: &mut App, ctx: &egui::Context) {
             }
             WsAction::CopyPwd(id) => app.copy_password(id),
             WsAction::CopyUser(id) => app.copy_username(id),
+            WsAction::CopyUrl(id) => app.copy_url(id),
+            WsAction::CopyHost(eid) => app.copy_host(eid),
             WsAction::Reveal(id) => app.toggle_reveal(id, now),
             WsAction::MoveSystem(id, dir) => {
                 let _ = dir;
@@ -407,12 +428,55 @@ fn render_center(app: &App, ui: &mut egui::Ui, action: &mut Option<WsAction>) {
         .id_salt("center_scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            let hide_url = ui.available_width() < 470.0;
+            // 地址列 + 固定列 + 账号列最小宽度放不下时隐藏地址列，
+            // 否则固定列会溢出卡片、把「操作」按钮挤出可视区域。
+            let need_url = ROW_PAD_X * 2.0 + 120.0 + COL_URL + COL_UPDATED + COL_ACTIONS;
+            let hide_url = ui.available_width() < need_url;
             for env in &system.environments {
                 env_group(ui, env, app, hide_url, action);
             }
             ui.add_space(24.0);
         });
+}
+
+/// 账号表格列宽（逻辑像素）。表头与数据行共用同一套计算，保证严格对齐；
+/// 窗口宽度变化时只有「账号」列伸缩，其余列宽固定，避免表头与单元格错位。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AccountColumns {
+    pub name: f32,
+    pub url: f32,
+    pub updated: f32,
+    pub actions: f32,
+}
+
+pub const ROW_PAD_X: f32 = 16.0;
+pub const COL_URL: f32 = 168.0;
+pub const COL_UPDATED: f32 = 88.0;
+/// 4 个图标按钮（28）与 3 段 8px 间距。
+pub const COL_ACTIONS: f32 = 4.0 * 28.0 + 3.0 * 8.0;
+
+/// `inner_width` 为扣掉左右内边距后的可用宽度。
+pub fn account_columns(inner_width: f32, hide_url: bool) -> AccountColumns {
+    let fixed = COL_UPDATED + COL_ACTIONS + if hide_url { 0.0 } else { COL_URL };
+    AccountColumns {
+        name: (inner_width - fixed).max(120.0),
+        url: if hide_url { 0.0 } else { COL_URL },
+        updated: COL_UPDATED,
+        actions: COL_ACTIONS,
+    }
+}
+
+/// 固定宽度的表格单元格：先分配精确矩形，再在其中渲染内容。
+/// `allocate_ui_with_layout` 会收缩到内容宽度，是表头与数据列错位的根因。
+fn cell(ui: &mut egui::Ui, width: f32, height: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    ui.allocate_ui_at_rect(rect, add);
+}
+
+fn header_text(ui: &mut egui::Ui, text: &str) {
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        ui.add(egui::Label::new(RichText::new(text).size(10.5).strong().color(TEXT_3)));
+    });
 }
 
 fn env_group(
@@ -423,115 +487,197 @@ fn env_group(
     action: &mut Option<WsAction>,
 ) {
     let width = ui.available_width();
-    let header = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 45.0));
-    let _ = ui.allocate_exact_size(header.size(), Sense::hover());
-    ui.painter().rect_filled(header, 0.0, SURFACE_2);
-    ui.painter().line_segment(
-        [header.left_bottom(), header.right_bottom()],
-        Stroke::new(1.0, BORDER_1),
-    );
-    ui.allocate_ui_at_rect(header.shrink2(Vec2::new(16.0, 0.0)), |ui| {
-        ui.horizontal_centered(|ui| {
-            widgets::env_chip(ui, env.preset, &env.name);
-            if !env.host.is_empty() {
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(&env.host)
-                            .size(11.0)
-                            .monospace()
-                            .color(TEXT_3),
-                    )
-                    .wrap_mode(egui::TextWrapMode::Truncate),
-                );
-            }
-            ui.label(
-                RichText::new(format!("{} 个账号", env.accounts.len()))
-                    .size(11.0)
-                    .color(TEXT_3),
+    let (preset_fg, preset_bg, preset_border) = env_colors(env.preset);
+    // 环境分组：卡片式容器（边框 + 圆角 + 组间距）与组标题栏（主题色竖条 + 背景）
+    // 两种手段并用，不依赖颜色本身区分。
+    egui::Frame::none()
+        .fill(SURFACE_1)
+        .stroke(Stroke::new(1.0, BORDER_2))
+        .rounding(Rounding::same(8.0))
+        .show(ui, |ui| {
+            ui.set_width(width);
+            // ---- 组标题栏 ----
+            let header = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 44.0));
+            let _ = ui.allocate_exact_size(header.size(), Sense::hover());
+            ui.painter().rect_filled(
+                header,
+                Rounding {
+                    nw: 8.0,
+                    ne: 8.0,
+                    sw: 0.0,
+                    se: 0.0,
+                },
+                SURFACE_2,
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::icon_button(ui, Icon::Trash, "删除环境", true).activated {
-                    *action = Some(WsAction::DeleteEnv(
-                        app.selection.system.unwrap_or_default(),
-                        env.id,
-                    ));
-                }
-                if widgets::icon_button(ui, Icon::Edit, "编辑环境", true).activated {
-                    *action = Some(WsAction::EditEnv(
-                        app.selection.system.unwrap_or_default(),
-                        env.id,
-                    ));
-                }
-                if widgets::small_button(ui, "新建账号", BtnKind::Secondary, true).clicked() {
-                    if let Some(sid) = app.selection.system {
-                        *action = Some(WsAction::NewAccount(sid, env.id));
+            // 左侧 4px 主题色竖条：扫描列表时作为视觉锚点。
+            ui.painter().rect_filled(
+                Rect::from_min_size(header.min + Vec2::new(1.0, 0.0), Vec2::new(4.0, header.height())),
+                Rounding {
+                    nw: 8.0,
+                    ne: 0.0,
+                    sw: 0.0,
+                    se: 0.0,
+                },
+                preset_fg,
+            );
+            ui.allocate_ui_at_rect(header.shrink2(Vec2::new(14.0, 0.0)), |ui| {
+                // 先由右侧操作区占位，剩余空间给标题与主机，窄窗口下自动截断而不是互相挤压。
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if widgets::icon_button(ui, Icon::Trash, "删除环境", true).activated {
+                        *action = Some(WsAction::DeleteEnv(
+                            app.selection.system.unwrap_or_default(),
+                            env.id,
+                        ));
                     }
-                }
-            });
-        });
-    });
-
-    let table_header = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 26.0));
-    let _ = ui.allocate_exact_size(table_header.size(), Sense::hover());
-    ui.allocate_ui_at_rect(table_header.shrink2(Vec2::new(16.0, 0.0)), |ui| {
-        ui.horizontal_centered(|ui| {
-            ui.add_sized(
-                Vec2::new((ui.available_width() - 340.0).max(60.0), 26.0),
-                egui::Label::new(RichText::new("账号").size(10.0).strong().color(TEXT_3)),
-            );
-            if !hide_url {
-                ui.add_sized(
-                    Vec2::new(140.0, 26.0),
-                    egui::Label::new(RichText::new("地址").size(10.0).strong().color(TEXT_3)),
-                );
-            }
-            ui.add_sized(
-                Vec2::new(74.0, 26.0),
-                egui::Label::new(RichText::new("更新").size(10.0).strong().color(TEXT_3)),
-            );
-            ui.add_sized(
-                Vec2::new(140.0, 26.0),
-                egui::Label::new(RichText::new("操作").size(10.0).strong().color(TEXT_3)),
-            );
-        });
-    });
-    ui.painter().line_segment(
-        [table_header.left_bottom(), table_header.right_bottom()],
-        Stroke::new(1.0, BORDER_1),
-    );
-
-    if env.accounts.is_empty() {
-        let empty_rect = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 40.0));
-        let _ = ui.allocate_exact_size(empty_rect.size(), Sense::hover());
-        ui.allocate_ui_at_rect(
-            empty_rect.shrink2(Vec2::new(16.0, 0.0)),
-            |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.label(RichText::new("这个环境还没有账号。").size(11.0).color(TEXT_3));
-                    if ui.link(RichText::new("新建账号").size(11.0)).clicked() {
+                    if widgets::icon_button(ui, Icon::Edit, "编辑环境", true).activated {
+                        *action = Some(WsAction::EditEnv(
+                            app.selection.system.unwrap_or_default(),
+                            env.id,
+                        ));
+                    }
+                    if widgets::small_button(ui, "新建账号", BtnKind::Secondary, true).clicked() {
                         if let Some(sid) = app.selection.system {
                             *action = Some(WsAction::NewAccount(sid, env.id));
                         }
                     }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        let wide = ui.available_width();
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(&env.name).size(13.0).strong().color(TEXT_1),
+                            )
+                            .truncate(),
+                        );
+                        // 名称与预设同名时不重复展示标签，节省窄窗口空间。
+                        if env.name != env.preset.label() && wide > 300.0 {
+                            widgets::chip(
+                                ui,
+                                env.preset.label(),
+                                Some(Icon::for_env(env.preset)),
+                                preset_fg,
+                                preset_bg,
+                                preset_border,
+                            );
+                        }
+                        if !env.host.is_empty() && wide > 460.0 {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(&env.host)
+                                        .size(11.0)
+                                        .monospace()
+                                        .color(TEXT_3),
+                                )
+                                .truncate(),
+                            );
+                            if widgets::icon_button(ui, Icon::Copy, "复制主机地址", true).activated
+                            {
+                                *action = Some(WsAction::CopyHost(env.id));
+                            }
+                        }
+                        ui.label(
+                            RichText::new(format!("{} 个账号", env.accounts.len()))
+                                .size(11.0)
+                                .color(TEXT_3),
+                        );
+                    });
                 });
-            },
-        );
-        ui.add_space(6.0);
-        return;
-    }
+            });
+            ui.painter().line_segment(
+                [header.left_bottom(), header.right_bottom()],
+                Stroke::new(1.0, BORDER_2),
+            );
 
-    for (index, a) in env.accounts.iter().enumerate() {
-        account_row(ui, index, a, env, app, hide_url, action);
-    }
+            // ---- 表头与数据行共用列宽 ----
+            let cols = account_columns(width - 2.0 - ROW_PAD_X * 2.0, hide_url);
+            let table_header = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 28.0));
+            let _ = ui.allocate_exact_size(table_header.size(), Sense::hover());
+            ui.painter().rect_filled(table_header, 0.0, SURFACE_2);
+            let head_inner = table_header.shrink2(Vec2::new(ROW_PAD_X, 0.0));
+            let head_y = head_inner.top();
+            let head_h = head_inner.height();
+            header_cell(
+                ui,
+                Rect::from_min_size(head_inner.min, Vec2::new(cols.name, head_h)),
+                "账号",
+            );
+            if !hide_url {
+                header_cell(
+                    ui,
+                    Rect::from_min_size(
+                        egui::pos2(head_inner.left() + cols.name, head_y),
+                        Vec2::new(cols.url, head_h),
+                    ),
+                    "地址 / 主机",
+                );
+            }
+            let x_updated =
+                head_inner.left() + cols.name + if hide_url { 0.0 } else { cols.url };
+            header_cell(
+                ui,
+                Rect::from_min_size(
+                    egui::pos2(x_updated, head_y),
+                    Vec2::new(cols.updated, head_h),
+                ),
+                "更新",
+            );
+            header_cell(
+                ui,
+                Rect::from_min_size(
+                    egui::pos2(x_updated + cols.updated, head_y),
+                    Vec2::new(cols.actions, head_h),
+                ),
+                "操作",
+            );
+            ui.painter().line_segment(
+                [table_header.left_bottom(), table_header.right_bottom()],
+                Stroke::new(1.0, BORDER_1),
+            );
+
+            if env.accounts.is_empty() {
+                let empty_rect = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 44.0));
+                let _ = ui.allocate_exact_size(empty_rect.size(), Sense::hover());
+                let inner = empty_rect.shrink2(Vec2::new(ROW_PAD_X, 0.0));
+                place(ui, inner, |ui| {
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.label(RichText::new("这个环境还没有账号。").size(11.0).color(TEXT_3));
+                        if ui.link(RichText::new("新建账号").size(11.0)).clicked() {
+                            if let Some(sid) = app.selection.system {
+                                *action = Some(WsAction::NewAccount(sid, env.id));
+                            }
+                        }
+                    });
+                });
+            } else {
+                for (index, a) in env.accounts.iter().enumerate() {
+                    account_row(ui, index, a, cols, hide_url, app, action);
+                }
+            }
+            ui.add_space(8.0);
+        });
+    // 组间距：与卡片边框一起构成层级，不依赖颜色。
+    ui.add_space(12.0);
+}
+
+/// 在指定矩形内渲染内容，不影响父级光标。
+fn place(ui: &mut egui::Ui, rect: Rect, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_at_rect(rect, add);
+}
+
+fn header_cell(ui: &mut egui::Ui, rect: Rect, text: &str) {
+    place(ui, rect, |ui| {
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            ui.add(egui::Label::new(RichText::new(text).size(10.5).strong().color(TEXT_3)));
+        });
+    });
 }
 
 fn account_row(
     ui: &mut egui::Ui,
     index: usize,
     a: &Account,
-    env: &Environment,
-    app: &App,
+    cols: AccountColumns,
     hide_url: bool,
+    app: &App,
     action: &mut Option<WsAction>,
 ) {
     let width = ui.available_width();
@@ -568,68 +714,107 @@ fn account_row(
     );
 
     let mut row_action: Option<WsAction> = None;
-    let inner = rect.shrink2(Vec2::new(16.0, 6.0));
-    ui.allocate_ui_at_rect(inner, |ui| {
-        ui.horizontal_centered(|ui| {
-            let target_w =
-                (ui.available_width() - if hide_url { 200.0 } else { 340.0 }).max(80.0);
-            ui.allocate_ui_with_layout(
-                Vec2::new(target_w, 40.0),
-                Layout::top_down(Align::Min),
-                |ui| {
-                    ui.label(RichText::new(&a.username).size(13.0).strong());
-                    if !a.role.is_empty() {
+    let inner = rect.shrink2(Vec2::new(ROW_PAD_X, 6.0));
+    let y = inner.top();
+    let h = inner.height();
+    let x0 = inner.left();
+
+    // 账号（用户名 + 角色）
+    place(
+        ui,
+        Rect::from_min_size(egui::pos2(x0, y), Vec2::new(cols.name, h)),
+        |ui| {
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.add(egui::Label::new(RichText::new(&a.username).size(13.0).strong()).truncate());
+                if !a.role.is_empty() {
+                    ui.add(
+                        egui::Label::new(RichText::new(&a.role).size(11.0).color(TEXT_3))
+                            .truncate(),
+                    );
+                }
+            });
+        },
+    );
+
+    // 地址 / 主机（文本 + 复制按钮）
+    let x_url = x0 + cols.name;
+    if !hide_url {
+        place(
+            ui,
+            Rect::from_min_size(egui::pos2(x_url, y), Vec2::new(cols.url, h)),
+            |ui| {
+                let center_y = ui.max_rect().center().y;
+                let text_w = (cols.url - 28.0 - 6.0).max(40.0);
+                let text_rect = Rect::from_min_size(
+                    egui::pos2(x_url, center_y - 10.0),
+                    Vec2::new(text_w, 20.0),
+                );
+                let text = if a.url.is_empty() {
+                    "—".to_string()
+                } else {
+                    a.url.clone()
+                };
+                place(ui, text_rect, |ui| {
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.add(
                             egui::Label::new(
-                                RichText::new(&a.role).size(11.0).color(TEXT_3),
+                                RichText::new(text).size(11.0).monospace().color(TEXT_2),
                             )
-                            .wrap_mode(egui::TextWrapMode::Truncate),
+                            .truncate(),
                         );
-                    }
-                },
-            );
-            if !hide_url {
-                ui.add_sized(
-                    Vec2::new(140.0, 20.0),
-                    egui::Label::new(
-                        RichText::new(if a.url.is_empty() {
-                            "—".to_string()
-                        } else {
-                            a.url.clone()
-                        })
-                        .size(11.0)
-                        .monospace()
-                        .color(TEXT_2),
-                    )
-                    .truncate(),
+                    });
+                });
+                let icon_rect = Rect::from_min_size(
+                    egui::pos2(x_url + text_w + 6.0, center_y - 14.0),
+                    Vec2::splat(28.0),
                 );
-            }
-            ui.add_sized(
-                Vec2::new(74.0, 20.0),
-                egui::Label::new(
+                let mut copied = false;
+                place(ui, icon_rect, |ui| {
+                    copied = widgets::icon_button(ui, Icon::Copy, "复制地址", !a.url.is_empty())
+                        .activated;
+                });
+                if copied {
+                    row_action = Some(WsAction::CopyUrl(a.id));
+                }
+            },
+        );
+    }
+
+    // 更新日期
+    let x_updated = x_url + if hide_url { 0.0 } else { cols.url };
+    place(
+        ui,
+        Rect::from_min_size(egui::pos2(x_updated, y), Vec2::new(cols.updated, h)),
+        |ui| {
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.label(
                     RichText::new(platform::format_date(a.updated_at))
                         .size(11.0)
                         .color(TEXT_3),
-                ),
-            );
-            ui.horizontal(|ui| {
-                if widgets::icon_button(ui, Icon::User, "复制用户名 (Ctrl+Shift+C)", true).activated
-                {
-                    row_action = Some(WsAction::CopyUser(a.id));
-                }
-                if widgets::icon_button(ui, Icon::Key, "复制密码 (Ctrl+C)", true).activated {
-                    row_action = Some(WsAction::CopyPwd(a.id));
-                }
-                if widgets::icon_button(ui, Icon::Edit, "编辑账号", true).activated {
-                    row_action = Some(WsAction::EditAccount(a.id));
-                }
-                if widgets::icon_button(ui, Icon::Trash, "删除账号", true).activated {
-                    row_action = Some(WsAction::DeleteAccount(a.id));
-                }
+                );
             });
-            let _ = env;
+        },
+    );
+
+    // 操作：4 个图标按钮，按 28 + 8 间距逐个定位
+    let x_actions = x_updated + cols.updated;
+    let buttons: [(Icon, &str, WsAction); 4] = [
+        (Icon::User, "复制用户名 (Ctrl+Shift+C)", WsAction::CopyUser(a.id)),
+        (Icon::Key, "复制密码 (Ctrl+C)", WsAction::CopyPwd(a.id)),
+        (Icon::Edit, "编辑账号", WsAction::EditAccount(a.id)),
+        (Icon::Trash, "删除账号", WsAction::DeleteAccount(a.id)),
+    ];
+    for (i, (icon, tip, act)) in buttons.into_iter().enumerate() {
+        let bx = x_actions + i as f32 * (28.0 + 8.0);
+        let button_rect =
+            Rect::from_min_size(egui::pos2(bx, inner.center().y - 14.0), Vec2::splat(28.0));
+        place(ui, button_rect, |ui| {
+            if widgets::icon_button(ui, icon, tip, true).activated {
+                row_action = Some(act);
+            }
         });
-    });
+    }
+
     if let Some(x) = row_action {
         *action = Some(x);
     } else if resp.clicked() {
@@ -642,6 +827,10 @@ fn account_row(
         }
         if ui.button("复制用户名").clicked() {
             *action = Some(WsAction::CopyUser(a.id));
+            ui.close_menu();
+        }
+        if ui.button("复制地址").clicked() {
+            *action = Some(WsAction::CopyUrl(a.id));
             ui.close_menu();
         }
         if ui.button("编辑账号").clicked() {
@@ -799,12 +988,29 @@ fn render_detail(app: &App, ui: &mut egui::Ui, now: f64, action: &mut Option<WsA
                             *action = Some(WsAction::CopyUser(account.id));
                         }
                         ui.add_space(14.0);
-                        widgets::kv_row(ui, "地址", &account.url);
+                        widgets::kv_row_always(ui, "地址", if account.url.is_empty() {
+            "—"
+        } else {
+            account.url.as_str()
+        });
                         widgets::kv_row(
                             ui,
                             "端口",
                             &account.port.map(|p| p.to_string()).unwrap_or_default(),
                         );
+                        // 1.0.4：服务名仅对数据库类型有意义；为空时也显示「—」，
+                        // 让用户确认字段存在而不是被省略。
+                        if system.system_type == SystemType::Database {
+                            widgets::kv_row_always(
+                                ui,
+                                "服务名",
+                                if account.service_name.is_empty() {
+                                    "—"
+                                } else {
+                                    &account.service_name
+                                },
+                            );
+                        }
                         widgets::kv_row(
                             ui,
                             "环境",
@@ -866,4 +1072,40 @@ fn strength_meter(ui: &mut egui::Ui, score: u8) {
                 .color(TEXT_3),
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1.0.4：表头与数据行共用 `account_columns`，列宽合计必须正好等于内容宽度，
+    /// 否则表头会与单元格错位。
+    #[test]
+    fn account_columns_fill_row_width() {
+        let inner = 700.0;
+        let cols = account_columns(inner, false);
+        let sum = cols.name + cols.url + cols.updated + cols.actions;
+        assert!(
+            (sum - inner).abs() < 0.01,
+            "列宽合计 {sum} 应等于内容宽度 {inner}"
+        );
+        assert_eq!(cols.updated, COL_UPDATED);
+        assert_eq!(cols.actions, COL_ACTIONS);
+        assert_eq!(cols.url, COL_URL);
+    }
+
+    #[test]
+    fn account_columns_hide_url_reallocates_to_name() {
+        let cols = account_columns(700.0, true);
+        assert_eq!(cols.url, 0.0, "窄窗口下地址列应隐藏");
+        let sum = cols.name + cols.updated + cols.actions;
+        assert!((sum - 700.0).abs() < 0.01);
+        assert!(cols.name > account_columns(700.0, false).name);
+    }
+
+    #[test]
+    fn account_columns_keep_name_readable_on_narrow_width() {
+        let cols = account_columns(320.0, false);
+        assert!(cols.name >= 120.0, "账号列不得被压缩到不可读");
+    }
 }

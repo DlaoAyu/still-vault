@@ -569,3 +569,92 @@
 | 产物核对 | `test-evidence/logs/retest-dist-sha256.txt` | 包体大小/SHA-256 与构建报告逐位一致 |
 | 产物内含修复 | `test-evidence/logs/retest-artifact-strings.txt` | exe/Linux 二进制中检索到新增文案与 `1.0.1` |
 
+
+---
+
+## 1.0.4 补丁回归（2026-12-23，开发环境执行）
+
+> 本段由开发环境在 1.0.4 打包前执行，证据全部落在 `test-evidence/retest-1.0.4/`。
+> 与上文 1.0.3 终版记录并列，不覆盖任何历史结论。
+
+### A. 本轮修复与验证范围
+
+用户实机反馈 4 项 + 后续追加 3 项，合并为 1.0.4 补丁：
+
+| 编号 | 问题 | 修复要点 | 验证方式 |
+| --- | --- | --- | --- |
+| L-01 | 布局贴边：页面/弹窗/空状态/Toast/错误页外边距不统一 | 新增 `theme::{PAGE_PAD_X, PAGE_PAD_Y, CARD_PAD, GROUP_GAP, FIELD_GAP}` 基线；三栏工作区、设置、备份、导入、关于、初始化、解锁、恢复、锁定遮罩统一内边距；环境标题栏改为「右侧操作区先占位、左侧内容截断」 | 3 尺寸 × 3 缩放矩阵截图（9 张）+ 15 张页面/弹窗截图 |
+| L-02 | 账号表格表头与内容不对齐 | 根因：`allocate_ui_with_layout` 会收缩到内容宽度、`add_sized` 会居中文本。改为 `account_columns()` 单一口径计算列宽 + 精确矩形放置单元格 | 单元测试 3 条 + 截图像素检测（`scripts/check-table-alignment.py`，100%/200% 均通过） |
+| L-03 | 「地址/主机」不能复制 | 账号行地址列与环境下主机新增复制按钮/右键菜单；复用 `ClipboardGuard` 与倒计时清除 | GUI：右键「复制地址」→ 剪贴板 = `db.internal`；表单地址复制同样走该路径 |
+| L-04 | 环境之间分割不明显 | 环境改为卡片容器（边框 + 圆角 + 12px 组间距）+ 44px 标题栏（SURFACE_2 背景、4px 主题色竖条、标题加粗、账号数徽标、分隔线） | 完整数据截图 + 空环境截图（`04-empty-environment-group.png`） |
+| L-05 | 锁屏/休眠自动锁定无法关闭 | `AppConfig.lock_on_session_lock`（默认 true，`#[serde(default)]` 兼容旧配置）；设置页开关；系统事件与休眠检测统一经 `behavior::session_event_locks` 判定 | 单元测试（默认值/开关矩阵）+ GUI：关闭后 `config.json` 写入 `false` |
+| L-06 | 应用图标缺失 | 统一「盾 + 锁」图标；生成 16/24/32/48/64/128/256 的 `.ico`；窗口图标（`ViewportBuilder::with_icon`）、exe 资源（build.rs + windres）、NSIS 安装/卸载图标、快捷方式（继承 exe） | `icotool -l` 校验 exe 资源 7 个尺寸；截图 `18-app-icon-sizes.png`、`17-app-icon-titlebar.png` |
+| L-07 | 最小化/关闭行为不可配置 | `AppConfig.close_behavior`（Quit 默认 / MinimizeToTray）；Windows 托盘（`Shell_NotifyIconW` + 隐藏消息窗口线程）；首次关闭到托盘提示；托盘退出先 `lock_now` + 清剪贴板 | 单元测试（关闭动作矩阵、菜单映射）+ GUI：选项持久化到 `config.json`；Linux 无托盘如实提示并退化为退出 |
+| L-08 | 数据库账号缺「服务名」 | `Account.service_name`（`#[serde(default)]`，旧库兼容）；仅数据库类型系统展示；详情页空值显示「—」；保存/清空走事务写路径 | 单元测试 3 条 + 集成/应用层 1 条 + GUI 表单值复制校验（`FINPDB`） |
+| L-09 | 账号无法修改所属环境 | 账号表单顶部新增环境下拉（同系统内，必填）；`Vault::move_account_to_env` 做同系统校验、同环境空操作、跨系统拒绝；保存成功后选中项、分组计数与详情同步 | 核心 6 条 + 应用层 2 条 + GUI 切换环境截图与库文件改写断言 |
+
+### B. 测试结果
+
+```
+cargo test --workspace
+  stillvault（应用层 bin）    : 28 passed（1.0.3 为 15，新增 13）
+  stillvault_core（单元）     : 90 passed（1.0.3 为 81，新增 9）
+  tests/pipeline.rs（集成）   : 6 passed
+  合计 124 passed / 0 failed
+```
+
+新增用例：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `config::tests::old_config_defaults_keep_previous_behavior` | 旧 config.json 升级后默认开启锁屏锁定、直接退出 |
+| `config::tests::new_fields_round_trip` | 新字段序列化值稳定（`minimize_to_tray`） |
+| `config::tests::window_size_parser_rejects_garbage` | 截图用启动参数校验 |
+| `behavior::tests::{quit_behavior_always_quits, tray_behavior_hides_only_when_tray_available, session_lock_respects_toggle, tray_menu_items_map_to_actions}` | 关闭行为/托盘/锁屏状态机纯函数 |
+| `workspace::tests::account_columns_*`（3 条） | 表头与数据行同源列宽、窄窗口隐藏地址列、账号列最小可读宽度 |
+| `model::service_name_tests::{service_name_round_trips_through_json, old_library_without_service_name_still_loads, service_name_length_is_validated}` | 服务名往返、旧库兼容、长度校验 |
+| `app::tests::service_name_persists_and_clears` | 服务名经 `update_transactional` 落盘、清空后同样落盘 |
+| `model::env_move_tests::{move_account_updates_grouping, move_account_same_environment_is_noop, move_account_to_unknown_environment_is_rejected, move_account_across_systems_is_rejected, move_missing_account_is_rejected, moved_account_round_trips_through_json}` | 切换环境后的分组与计数、空操作、无效环境、跨系统拒绝、旧库往返 |
+| `app::tests::{account_env_switch_persists_and_regroups, account_env_switch_failure_keeps_vault}` | 切换环境落盘并重载、失败时内存与磁盘保持原状 |
+
+### C. GUI 回归
+
+| 脚本 | 结果 | 证据 |
+| --- | --- | --- |
+| `scripts/gui-regression.sh`（既有主流程） | **15 / 15 PASS**（B-01/B-01b/B-03/B-03b/B-04/B-05/B-06、N-01/N-01b/N-01c/N-01d、N-02、R-01a/R-01b0/R-01b） | `test-evidence/retest-1.0.4/legacy/logs/gui-regression.log`（1.0.3 原始证据保持不动） |
+| `scripts/gui-regression-1.0.4.sh`（本轮新增） | **8 / 8 PASS** | `test-evidence/retest-1.0.4/regression/` |
+| `scripts/gui-shots.sh`（布局矩阵与页面截图） | 30 张截图全部产出，9 组尺寸/缩放窗口实际尺寸与期望一致 | `test-evidence/retest-1.0.4/screenshots/` |
+
+1.0.4 新增 GUI 断言：
+
+| 编号 | 断言 | 实际结果 |
+| --- | --- | --- |
+| B-07 | 表头与数据列对齐（像素检测） | 账号/地址/更新/操作 四列偏差 1/0/1/1 px，通过 |
+| B-08 | 服务名字段绑定 | 编辑「财务库 Oracle」账号，服务名输入框 Ctrl+A/Ctrl+C → `FINPDB` |
+| B-09 | 地址列复制 | 右键菜单「复制地址」→ 剪贴板 `db.internal`，Toast 显示「地址已复制，20 秒后自动清除剪贴板」 |
+| B-10 | 关闭行为持久化 | 选择「最小化到系统托盘」→ `config.json` 含 `"minimize_to_tray"` |
+| B-11 | 锁屏锁定开关持久化 | 取消勾选 → `config.json` 含 `"lock_on_session_lock": false` |
+| B-12 | 环境分组截图 | 产出 `B-12-environment-grouping.png` |
+| B-13 | 主流程 Ctrl+C 复制密码 | 剪贴板 `Smoke#Prod-2026` |
+| B-14 | 账号切换环境 | 编辑弹窗切换「生产 → 测试」并保存，库文件哈希 `dc379bad…` → `3002edfd…`，截图显示生产 0 个账号 / 测试 2 个账号、详情环境同步 |
+
+### D. 布局矩阵（实跑窗口尺寸）
+
+| 窗口（逻辑） | 100% | 150% | 200% |
+| --- | --- | --- | --- |
+| 960×640 | 960×640 | 1440×960 | 1920×1280 |
+| 1280×800 | 1280×800 | 1920×1200 | 2560×1600 |
+| 1440×900 | 1440×900 | 2160×1350 | 2880×1800 |
+
+9 张截图逐张核对：文字未贴边、按钮完整、表头与单元格不重叠、长文本按列宽省略；
+960×640 下自动隐藏「地址/主机」列与环境主机（详情面板仍可查看），属于响应式降级而非截断。
+
+### E. 未验证 / 受限项（如实标注）
+
+1. Windows 真机：托盘图标与菜单、关闭到托盘、锁屏/休眠事件（`OpenInputDesktop` 轮询）、
+   任务栏/窗口图标外观均未在 Windows 10/11 实机验证；本轮仅验证代码可交叉编译、状态机单测通过、
+   exe 资源含 7 个尺寸图标（`icotool`）。
+2. Linux 环境无系统托盘，`Tray::new()` 返回 `None`；选择「最小化到系统托盘」时如实提示会退化为直接退出。
+3. 布局矩阵在 Xvfb + Mesa llvmpipe 软件渲染下执行，字体栅格与 Windows DirectWrite 存在差异；
+   逻辑布局与尺寸一致，观感以真机为准。
+4. 未做 `Error`/fatal 启动失败页截图：该页面仅在不可恢复的启动异常时出现，本轮未构造出可复现用例。

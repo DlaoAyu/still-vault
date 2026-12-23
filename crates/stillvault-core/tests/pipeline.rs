@@ -30,6 +30,7 @@ fn add_account(vault: &mut Vault, dek: &[u8; 32], env_id: Uuid, user: &str, pw: 
             id,
             username: user.into(),
             role: "应用读写".into(),
+            service_name: String::new(),
             password: seal_password(dek, id, pw).unwrap(),
             url: "db.internal".into(),
             port: Some(3306),

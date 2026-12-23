@@ -273,6 +273,7 @@ mod tests {
             id: Uuid::new_v4(),
             username: username.into(),
             role: role.into(),
+            service_name: String::new(),
             password: SealedSecret::dummy(),
             url: url.into(),
             port: None,

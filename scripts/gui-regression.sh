@@ -3,7 +3,7 @@
 #
 # 依赖：Xvfb、xdotool、xclip、ImageMagick(import/compare)
 # 用法：./scripts/gui-regression.sh [二进制路径]
-# 证据输出：test-evidence/retest-1.0.2/{screenshots,logs}
+# 证据输出：test-evidence/retest-1.0.4/legacy（可用 STILLVAULT_EVID_SUBDIR 覆盖）
 #
 # 说明：
 # - 断言基于真实 X 事件、剪贴板内容与像素差异，不使用 OCR。
@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="${1:-$ROOT/target/debug/stillvault}"
 [ -x "$BIN" ] || { echo "找不到可执行文件：$BIN"; exit 2; }
 
-EVID="$ROOT/test-evidence/retest-1.0.3"
+EVID="$ROOT/test-evidence/${STILLVAULT_EVID_SUBDIR:-retest-1.0.4/legacy}"
 SHOTS="$EVID/screenshots"
 LOGS="$EVID/logs"
 mkdir -p "$SHOTS" "$LOGS"
@@ -42,7 +42,7 @@ X_SET_COPY_SHA=1219;  Y_SET_COPY_SHA=402   # 库信息：文件指纹复制按�
 X_BACK=28; Y_BACK=68                   # 设置页返回工作区
 X_SYS=100; Y_SYS1=200; Y_SYS2=264      # 左侧系统行（订单库 / 官网后台）
 X_ACC=375; Y_ACC1=280                  # 账号行（app_rw）
-X_ACC_TRASH=659; Y_ACC_TRASH=276       # 账号行删除图标（实测中心 659,275）
+X_ACC_TRASH=932; Y_ACC_TRASH=270       # 账号行删除图标（1.0.4 列宽调整后实测中心 932,270）
 X_MENU_ITEM=419; Y_MENU_ITEM=296       # 右键菜单第一项「复制密码」
 X_NEW_NAME=640; Y_NEW_NAME=296         # 新建系统对话框：名称输入框
 X_NEW_SAVE=834; Y_NEW_SAVE=609         # 新建系统对话框：保存

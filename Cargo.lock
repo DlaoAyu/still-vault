@@ -2560,13 +2560,14 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "stillvault-app"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "arboard",
  "chrono",
  "dirs",
  "eframe",
  "fs2",
+ "image",
  "rfd",
  "serde",
  "serde_json",
@@ -2579,7 +2580,7 @@ dependencies = [
 
 [[package]]
 name = "stillvault-core"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "aes-gcm",
  "argon2",

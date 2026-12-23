@@ -20,6 +20,8 @@ pub const MAX_SYSTEM_NOTES: usize = 4000;
 pub const MAX_ENV_NOTES: usize = 2000;
 pub const MAX_ACCOUNT_NOTES: usize = 4000;
 pub const MAX_ROLE: usize = 120;
+/// 1.0.4：数据库类账号的「服务名」（Oracle/SQL Server 等），可选。
+pub const MAX_SERVICE_NAME: usize = 120;
 
 pub fn now_unix() -> i64 {
     SystemTime::now()
@@ -196,6 +198,10 @@ pub struct Account {
     pub username: String,
     #[serde(default)]
     pub role: String,
+    /// 1.0.4 新增：数据库服务名（Service Name），可选。
+    /// 旧库没有该字段时由 `#[serde(default)]` 补空串，格式保持向后兼容。
+    #[serde(default)]
+    pub service_name: String,
     pub password: SealedSecret,
     #[serde(default)]
     pub url: String,
@@ -279,6 +285,7 @@ impl Vault {
                     check_required("用户名", &a.username, MAX_USERNAME)?;
                     check_len("账号地址", &a.url, MAX_URL)?;
                     check_len("账号备注", &a.notes, MAX_ACCOUNT_NOTES)?;
+                    check_len("服务名", &a.service_name, MAX_SERVICE_NAME)?;
                     check_len("账号角色", &a.role, MAX_ROLE)?;
                     if let Some(p) = a.port {
                         if p == 0 {
@@ -389,6 +396,39 @@ impl Vault {
         Err(VaultError::NotFound("账号".into()))
     }
 
+    /// 1.0.4：在同一系统内把账号移动到另一个环境。
+    ///
+    /// - 目标环境必须存在且与账号当前所在环境属于同一系统（不支持跨系统移动）；
+    /// - 目标与当前环境相同时为空操作，便于 UI 无条件调用；
+    /// - 只调整账号所属集合，账号内容（含密码密文）原样保留。
+    pub fn move_account_to_env(&mut self, account_id: Uuid, target_env: Uuid) -> Result<()> {
+        let mut located: Option<(usize, usize, usize)> = None;
+        for (si, s) in self.systems.iter().enumerate() {
+            for (ei, e) in s.environments.iter().enumerate() {
+                if let Some(ai) = e.accounts.iter().position(|a| a.id == account_id) {
+                    located = Some((si, ei, ai));
+                    break;
+                }
+            }
+            if located.is_some() {
+                break;
+            }
+        }
+        let (si, src_ei, ai) = located.ok_or_else(|| VaultError::NotFound("账号".into()))?;
+        let system = &mut self.systems[si];
+        let dst_ei = system
+            .environments
+            .iter()
+            .position(|e| e.id == target_env)
+            .ok_or_else(|| VaultError::Validation("目标环境不属于该账号所在的系统".into()))?;
+        if dst_ei == src_ei {
+            return Ok(());
+        }
+        let moved = system.environments[src_ei].accounts.remove(ai);
+        system.environments[dst_ei].accounts.push(moved);
+        Ok(())
+    }
+
     pub fn next_system_order(&self) -> i64 {
         self.systems
             .iter()
@@ -447,6 +487,7 @@ mod tests {
             id: Uuid::new_v4(),
             username: username.into(),
             role: "测试".into(),
+            service_name: String::new(),
             password: SealedSecret::dummy(),
             url: String::new(),
             port: None,
@@ -572,5 +613,227 @@ mod tests {
         assert_eq!(removed.environments.len(), 1);
         assert_eq!(v.counts(), VaultCounts::default());
         assert!(v.find_account(aid).is_none());
+    }
+}
+
+#[cfg(test)]
+mod service_name_tests {
+    use super::tests_support::*;
+    use super::*;
+
+    /// 1.0.4：服务名保存/读取往返。
+    #[test]
+    fn service_name_round_trips_through_json() {
+        let mut a = sample_account();
+        a.service_name = "ORCLPDB1".into();
+        let text = serde_json::to_string(&a).unwrap();
+        let back: Account = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.service_name, "ORCLPDB1");
+    }
+
+    /// 1.0.4：旧库没有 service_name 字段时照常解析为空串，且通过校验。
+    #[test]
+    fn old_library_without_service_name_still_loads() {
+        let a = sample_account();
+        let mut value: serde_json::Value = serde_json::to_value(&a).unwrap();
+        value.as_object_mut().unwrap().remove("service_name");
+        assert!(value.get("service_name").is_none());
+        let back: Account = serde_json::from_value(value).unwrap();
+        assert!(back.service_name.is_empty(), "旧库字段缺失应默认为空");
+
+        let mut vault = Vault::new("旧库", 0);
+        vault.systems.push(System {
+            id: Uuid::new_v4(),
+            name: "旧系统".into(),
+            system_type: SystemType::Database,
+            notes: String::new(),
+            sort_order: 1,
+            created_at: 0,
+            updated_at: 0,
+            environments: vec![Environment {
+                id: Uuid::new_v4(),
+                name: "生产".into(),
+                preset: EnvPreset::Production,
+                host: String::new(),
+                notes: String::new(),
+                sort_order: 1,
+                accounts: vec![back],
+            }],
+        });
+        vault.validate().unwrap();
+    }
+
+    /// 1.0.4：服务名超长会被校验拒绝（写库前拦截）。
+    #[test]
+    fn service_name_length_is_validated() {
+        let mut vault = Vault::new("库", 0);
+        let mut a = sample_account();
+        a.service_name = "x".repeat(MAX_SERVICE_NAME + 1);
+        vault.systems.push(System {
+            id: Uuid::new_v4(),
+            name: "库系统".into(),
+            system_type: SystemType::Database,
+            notes: String::new(),
+            sort_order: 1,
+            created_at: 0,
+            updated_at: 0,
+            environments: vec![Environment {
+                id: Uuid::new_v4(),
+                name: "生产".into(),
+                preset: EnvPreset::Production,
+                host: String::new(),
+                notes: String::new(),
+                sort_order: 1,
+                accounts: vec![a],
+            }],
+        });
+        let err = vault.validate().unwrap_err();
+        assert!(format!("{}", err).contains("服务名"), "错误应指明服务名：{err}");
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests_support {
+    use super::*;
+    use crate::secrets::SealedSecret;
+
+    pub(crate) fn sample_account() -> Account {
+        Account {
+            id: Uuid::new_v4(),
+            username: "app_rw".into(),
+            role: "应用读写".into(),
+            service_name: String::new(),
+            password: SealedSecret::dummy(),
+            url: "db.internal".into(),
+            port: Some(1521),
+            notes: String::new(),
+            strength: 3,
+            password_updated_at: 0,
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod env_move_tests {
+    use super::tests_support::*;
+    use super::*;
+
+    fn vault_with_two_envs() -> (Vault, Uuid, Uuid, Uuid) {
+        let mut vault = Vault::new("库", 0);
+        let env_a = Uuid::new_v4();
+        let env_b = Uuid::new_v4();
+        let acc = sample_account();
+        let acc_id = acc.id;
+        vault.systems.push(System {
+            id: Uuid::new_v4(),
+            name: "订单库".into(),
+            system_type: SystemType::Database,
+            notes: String::new(),
+            sort_order: 1,
+            created_at: 0,
+            updated_at: 0,
+            environments: vec![
+                Environment {
+                    id: env_a,
+                    name: "生产".into(),
+                    preset: EnvPreset::Production,
+                    host: String::new(),
+                    notes: String::new(),
+                    sort_order: 1,
+                    accounts: vec![acc],
+                },
+                Environment {
+                    id: env_b,
+                    name: "测试".into(),
+                    preset: EnvPreset::Test,
+                    host: String::new(),
+                    notes: String::new(),
+                    sort_order: 2,
+                    accounts: Vec::new(),
+                },
+            ],
+        });
+        (vault, acc_id, env_a, env_b)
+    }
+
+    /// 1.0.4：账号在同一系统内切换环境后，分组与计数同步变化，账号内容不变。
+    #[test]
+    fn move_account_updates_grouping() {
+        let (mut vault, acc_id, env_a, env_b) = vault_with_two_envs();
+        vault.move_account_to_env(acc_id, env_b).unwrap();
+        let a = vault.find_environment(env_a).unwrap().1;
+        let b = vault.find_environment(env_b).unwrap().1;
+        assert_eq!(a.accounts.len(), 0);
+        assert_eq!(b.accounts.len(), 1);
+        assert_eq!(b.accounts[0].id, acc_id);
+        assert_eq!(b.accounts[0].username, "app_rw");
+        vault.validate().unwrap();
+    }
+
+    /// 同一环境内保存＝空操作，避免 UI 无条件调用时产生无意义改动。
+    #[test]
+    fn move_account_same_environment_is_noop() {
+        let (mut vault, acc_id, env_a, _) = vault_with_two_envs();
+        let before = serde_json::to_string(&vault).unwrap();
+        vault.move_account_to_env(acc_id, env_a).unwrap();
+        assert_eq!(before, serde_json::to_string(&vault).unwrap());
+    }
+
+    /// 目标环境不存在：报错且库保持原状。
+    #[test]
+    fn move_account_to_unknown_environment_is_rejected() {
+        let (mut vault, acc_id, env_a, _) = vault_with_two_envs();
+        let err = vault.move_account_to_env(acc_id, Uuid::new_v4()).unwrap_err();
+        assert!(format!("{err}").contains("环境"));
+        assert_eq!(vault.find_environment(env_a).unwrap().1.accounts.len(), 1);
+    }
+
+    /// 不允许跨系统移动：目标环境属于另一个系统时拒绝。
+    #[test]
+    fn move_account_across_systems_is_rejected() {
+        let (mut vault, acc_id, env_a, _) = vault_with_two_envs();
+        let other_env = Uuid::new_v4();
+        vault.systems.push(System {
+            id: Uuid::new_v4(),
+            name: "另一个系统".into(),
+            system_type: SystemType::Website,
+            notes: String::new(),
+            sort_order: 2,
+            created_at: 0,
+            updated_at: 0,
+            environments: vec![Environment {
+                id: other_env,
+                name: "生产".into(),
+                preset: EnvPreset::Production,
+                host: String::new(),
+                notes: String::new(),
+                sort_order: 1,
+                accounts: Vec::new(),
+            }],
+        });
+        let err = vault.move_account_to_env(acc_id, other_env).unwrap_err();
+        assert!(format!("{err}").contains("同一系统") || format!("{err}").contains("不属于"));
+        assert_eq!(vault.find_environment(env_a).unwrap().1.accounts.len(), 1);
+        assert_eq!(vault.find_environment(other_env).unwrap().1.accounts.len(), 0);
+    }
+
+    #[test]
+    fn move_missing_account_is_rejected() {
+        let (mut vault, _, _, env_b) = vault_with_two_envs();
+        assert!(vault.move_account_to_env(Uuid::new_v4(), env_b).is_err());
+    }
+
+    /// 旧库（1.0.3 及更早）移动账号后仍可序列化/反序列化，且不产生新字段依赖。
+    #[test]
+    fn moved_account_round_trips_through_json() {
+        let (mut vault, acc_id, _, env_b) = vault_with_two_envs();
+        vault.move_account_to_env(acc_id, env_b).unwrap();
+        let text = serde_json::to_string(&vault).unwrap();
+        let back: Vault = serde_json::from_str(&text).unwrap();
+        let b = back.find_environment(env_b).unwrap().1;
+        assert_eq!(b.accounts.len(), 1);
+        back.validate().unwrap();
     }
 }
