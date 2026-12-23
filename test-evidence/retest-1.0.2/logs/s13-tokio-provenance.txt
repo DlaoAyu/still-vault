@@ -1,0 +1,13 @@
+# tokio 等异步运行时在依赖图中的来源（仅 WASM 目标可见）
+tokio v1.55.0
+[2m└──[0m wasm-bindgen-futures v0.4.80
+[2m [0m   [2m├──[0m eframe v0.29.1
+[2m [0m   [2m│[0m   [2m└──[0m stillvault-app v1.0.2 (/home/trae/vault-project/crates/stillvault-app)
+[2m [0m   [2m├──[0m rfd v0.14.1
+[2m [0m   [2m│[0m   [2m└──[0m stillvault-app v1.0.2 (/home/trae/vault-project/crates/stillvault-app)
+[2m [0m   [2m└──[0m winit v0.30.13
+[2m [0m   [2m [0m   [2m├──[0m eframe v0.29.1 [33m[2m(*)[39m[22m
+[2m [0m   [2m [0m   [2m├──[0m egui-winit v0.29.1
+[2m [0m   [2m [0m   [2m│[0m   [2m└──[0m eframe v0.29.1 [33m[2m(*)[39m[22m
+[2m [0m   [2m [0m   [2m└──[0m glutin-winit v0.5.0
+[2m [0m   [2m [0m   [2m [0m   [2m└──[0m eframe v0.29.1 [33m[2m(*)[39m[22m

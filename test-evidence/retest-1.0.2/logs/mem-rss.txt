@@ -1,0 +1,4 @@
+# 空闲 RSS（进入工作区后静置 8s）
+VmSize:	 1231748 kB
+VmHWM:	  175984 kB
+VmRSS:	  173436 kB

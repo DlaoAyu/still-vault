@@ -1,0 +1,3 @@
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 4.04s
+[1m[92m     Running[0m `target/release/kdf_bench 5`
+kdf_unlock_ms avg=77.3 min=75.1 max=83.4 samples=[83.37670399999999, 77.353057, 75.250894, 75.28516, 75.05892999999999]

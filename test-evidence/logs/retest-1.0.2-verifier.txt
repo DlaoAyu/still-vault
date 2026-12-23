@@ -1,0 +1,33 @@
+# 1.0.2 终版复核记录（测试方执行）2026-12-23 14:45:41
+HEAD=16db3d6 fix: 修复复测 N-01/N-02 并升级到 1.0.2
+
+== 1. 产物字节数 ==
+2022233 dist/StillVault-1.0.2-x64-portable.zip
+1822491 dist/StillVault-Setup-1.0.2-x64.exe
+3868160 /tmp/d102/stillvault.exe
+
+== 2. 产物 SHA-256（对照构建报告） ==
+487a8e1e62effb52ee99c2cde8939d513d06c2b4ea0288997d522f4728bfbfc4  dist/StillVault-1.0.2-x64-portable.zip
+5451b625de4e85bd88a9a855d65bc82fcb7c7e0d049ed5a98ca75f5a4a386595  dist/StillVault-Setup-1.0.2-x64.exe
+ed0ed35f3270d748ae6d0b3ae0d33b79bdccf02aeece418c2e7f8519ed33f0b0  /tmp/d102/stillvault.exe
+ed0ed35f3270d748ae6d0b3ae0d33b79bdccf02aeece418c2e7f8519ed33f0b0  target/x86_64-pc-windows-gnu/release/stillvault.exe
+构建报告记录：487a8e1e…bfbfc4 / 5451b625…386595 / ed0ed35f…33f0b0
+
+== 3. 自动化测试（测试方本轮实跑） ==
+     Running unittests src/main.rs (target/debug/deps/stillvault-83e6c923053ff0f1)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running unittests src/lib.rs (target/debug/deps/stillvault_core-a9554b837060fbda)
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+     Running tests/pipeline.rs (target/debug/deps/pipeline-76947bd5d56a0fd3)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+测试名总数：97
+
+== 4. KDF（测试方本轮实跑） ==
+m=65536 KiB t=12 p=1  min=569.9ms mean=585.3ms max=608.8ms
+e2e unlock min=580.8ms mean=584.6ms max=590.4ms
+
+== 5. 依赖与导入表自检 ==
+cargo tree 网络客户端依赖数：0
+Cargo.lock 网络客户端包数：0
+ELF NEEDED：libgcc_s.so.1 libm.so.6 libc.so.6 

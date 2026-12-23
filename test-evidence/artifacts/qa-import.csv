@@ -1,0 +1,5 @@
+系统,环境,用户名,密码,地址,端口,备注,角色
+订单库 MySQL,测试,qa_reader,Qa-Reader-2026!,10.0.1.11,3306,只读账号,只读
+订单库 MySQL,测试,app_rw,Conflict-Pass-1!,10.0.1.12,3306,与现有同名,读写
+,生产,broken_user,p,host,22,缺系统名,运维
+接入网关,生产,gw_admin,Gw-Admin-2026!,gw.internal,443,导入测试,管理员

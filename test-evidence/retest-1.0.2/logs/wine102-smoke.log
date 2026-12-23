@@ -1,0 +1,10 @@
+00c4:err:ntoskrnl:ZwLoadDriver failed to create driver L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\winebth": c00000e5
+003c:fixme:service:scmdatabase_autostart_services Auto-start service L"winebth" failed to start: 1359
+0024:fixme:file:GetTempPath2W (512, 00007FFFFE2FED30) semi-stub
+0024:fixme:file:NtLockFile I/O completion on lock not implemented yet
+0024:fixme:system:EnableNonClientDpiScaling (000000000001005A): stub
+0024:fixme:dwmapi:DwmSetWindowAttribute (000000000001005A, 26, 00007FFFFE2F7CC0, 4) stub
+0024:fixme:file:GetTempPath2W (512, 00007FFFFE2F6730) semi-stub
+SMOKE first_frame_ms=254
+0024:fixme:ntdll:NtImpersonateAnonymousToken (0xfffffffffffffffe): stub
+EXIT=0

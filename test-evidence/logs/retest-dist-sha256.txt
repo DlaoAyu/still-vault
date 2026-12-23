@@ -1,0 +1,18 @@
+# 1.0.1 产物核对 2026-12-23 13:52:59
+
+total 3756
+-rw-r--r-- 1 trae trae 2020629 12月 23 13:37 StillVault-1.0.1-x64-portable.zip
+-rw-r--r-- 1 trae trae 1821096 12月 23 13:37 StillVault-Setup-1.0.1-x64.exe
+
+c4cbe0dc71d9e9b8905d51faf52906810b6e3502c313d95aae32a4779402196e  dist/StillVault-1.0.1-x64-portable.zip
+534d873b890c12ae2cde02847a74b79618b33043481f942aba0137ba3d5f7303  dist/StillVault-Setup-1.0.1-x64.exe
+
+== 便携包内载荷 ==
+-rwxr-xr-x 1 trae trae 3863040 12月 23 13:37 /tmp/dist101/stillvault.exe
+e4416b9e024077cd5e6a1464d443025913fd15b9602d523ff307999b290cbb02  /tmp/dist101/stillvault.exe
+
+== 构建报告记录 ==
+88:| **Windows x64 exe** | **3,863,040** | **3.68 MiB** |
+89:| 便携 ZIP | 2,020,629 | 1.93 MiB |
+90:| **NSIS 安装包** | **1,821,096** | **1.74 MiB** |
+102:SHA-256（本次构建）：

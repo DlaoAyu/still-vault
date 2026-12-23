@@ -1,0 +1,42 @@
+total 12
+drwxr-xr-x 2 trae trae 4096 12月 23 14:15 .
+drwxrwxrwt 1 root root 4096 12月 23 14:15 ..
+-rw------- 1 trae trae 3893 12月 23 14:15 vault.svvault
+total 36
+drwxr-xr-x 2 trae trae  4096 12月 23 14:18 .
+drwxrwxrwt 1 root root 12288 12月 23 14:17 ..
+-rw------- 1 trae trae  3698 12月 23 14:18 vault.svvault
+-rw------- 1 trae trae  4065 12月 23 14:18 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:18 vault.svvault.bak1.meta
+-rw------- 1 trae trae  3893 12月 23 14:18 vault.svvault.bak2
+-rw------- 1 trae trae    58 12月 23 14:18 vault.svvault.bak2.meta
+total 36
+drwxr-xr-x 2 trae trae  4096 12月 23 14:28 .
+drwxrwxrwt 1 root root 12288 12月 23 14:27 ..
+-rw------- 1 trae trae  3698 12月 23 14:28 vault.svvault
+-rw------- 1 trae trae  4065 12月 23 14:28 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:28 vault.svvault.bak1.meta
+-rw------- 1 trae trae  3893 12月 23 14:28 vault.svvault.bak2
+-rw------- 1 trae trae    58 12月 23 14:28 vault.svvault.bak2.meta
+total 36
+drwxr-xr-x 2 trae trae  4096 12月 23 14:29 .
+drwxrwxrwt 1 root root 12288 12月 23 14:29 ..
+-rw------- 1 trae trae  3698 12月 23 14:29 vault.svvault
+-rw------- 1 trae trae  4065 12月 23 14:29 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:29 vault.svvault.bak1.meta
+-rw------- 1 trae trae  3893 12月 23 14:29 vault.svvault.bak2
+-rw------- 1 trae trae    58 12月 23 14:29 vault.svvault.bak2.meta
+total 28
+drwxr-xr-x 2 trae trae  4096 12月 23 14:31 .
+drwxrwxrwt 1 root root 12288 12月 23 14:31 ..
+-rw------- 1 trae trae  3692 12月 23 14:31 vault.svvault
+-rw------- 1 trae trae  4059 12月 23 14:31 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:31 vault.svvault.bak1.meta
+total 36
+drwxr-xr-x 2 trae trae  4096 12月 23 14:35 .
+drwxrwxrwt 1 root root 12288 12月 23 14:34 ..
+-rw------- 1 trae trae  3692 12月 23 14:35 vault.svvault
+-rw------- 1 trae trae  4059 12月 23 14:35 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:35 vault.svvault.bak1.meta
+-rw------- 1 trae trae  3893 12月 23 14:35 vault.svvault.bak2
+-rw------- 1 trae trae    58 12月 23 14:35 vault.svvault.bak2.meta

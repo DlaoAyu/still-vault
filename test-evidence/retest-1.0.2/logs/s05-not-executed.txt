@@ -1,0 +1,4 @@
+# S-05 未执行项与原因
+未执行：运行中进程堆内存扫描（例如 gcore/Volatility 级别取证）。
+原因：测试沙箱无 root、无 ptrace 权限、无内存取证工具，且真机内存扫描不属于可复现的自动化检查。
+替代证据：Zeroizing 类型清单、dek_is_zeroizing_and_wipe_clears_buffers 测试、库文件明文扫描。

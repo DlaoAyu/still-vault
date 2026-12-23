@@ -1,0 +1,20 @@
+# 便携包 stillvault.exe 内字符串核对（确认修复已进入发布产物，而非仅源码）
+# 文件 e4416b9e... 3,863,040 B
+
+B-01 行内删除按钮提示            删除账号                       utf8=FOUND   count=4
+B-01 账号右键菜单项             删除账号…                      utf8=FOUND   count=1
+B-03 复制用户名快捷键提示          复制用户名 (Ctrl+Shift+C)       utf8=FOUND   count=1
+B-03 复制密码快捷键提示           复制密码 (Ctrl+C)              utf8=FOUND   count=1
+B-03 复制成功提示              密码已复制                      utf8=FOUND   count=4
+B-04 不一致提示文案             两次输入的主密码不一致                utf8=FOUND   count=1
+B-06 冒烟一次性配置目录           stillvault-smoke-cfg-      utf8=FOUND   count=1
+版本号                      1.0.1                      utf8=FOUND   count=5
+
+# 结论：B-01/B-03/B-04/B-06 相关新增文案均存在于 1.0.1 发布 exe 中。
+
+# 补充：Linux release 二进制 target/release/stillvault（13:35 构建）
+  删除账号                       FOUND
+  复制用户名 (Ctrl+Shift+C)       FOUND
+  stillvault-smoke-cfg-      FOUND
+  两次输入的主密码不一致                FOUND
+  1.0.1                      FOUND

@@ -1,0 +1,71 @@
+name: windows-build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: 缓存 cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: 单元测试与集成测试
+        run: cargo test --locked --workspace
+
+      - name: 构建 release
+        run: cargo build --release --locked -p stillvault-app
+
+      - name: 冒烟测试（控制台特性，运行 3 秒后自动退出）
+        shell: bash
+        # 无头 Windows runner 可能没有可用的 OpenGL 上下文，失败不阻塞产物上传；
+        # 实机冒烟以本地 Windows 验证为准（见 docs/05-build-report.md）。
+        continue-on-error: true
+        run: |
+          cargo build --release --locked --features console -p stillvault-app
+          ./target/release/stillvault.exe --smoke --hold-secs 3
+
+      - name: 打包便携版
+        shell: pwsh
+        run: |
+          $v = "1.0.1"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path target/release/stillvault.exe -DestinationPath "dist/StillVault-$v-x64-portable.zip" -Force
+          Get-Item target/release/stillvault.exe, "dist/StillVault-$v-x64-portable.zip" | Select-Object Name, Length
+
+      - name: 安装 NSIS 并生成安装包
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.0.0 /DSRCEXE=target\release\stillvault.exe installer\stillvault.nsi
+        continue-on-error: true
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: StillVault-windows-x64
+          path: |
+            target/release/stillvault.exe
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: warn

@@ -1,0 +1,22 @@
+# 1.0.1 默认 KDF 实测（kdf_bench = crates/stillvault-core/examples/kdf_bench，target/release 预编译，构建于 13:32 与 crypto.rs 同批）
+## 机器: 5 vCPU / Linux 6.18.5 / release 构建
+
+== 候选参数对照（各 5 次）==
+Argon2id 基准（单次派生耗时，含盐生成外的全部计算）
+m=47104 KiB t=3 p=1  min=110.6ms mean=115.0ms max=123.3ms
+m=65536 KiB t=4 p=1  min=206.1ms mean=215.3ms max=220.5ms
+m=65536 KiB t=5 p=1  min=253.1ms mean=260.5ms max=270.3ms
+m=65536 KiB t=6 p=1  min=306.0ms mean=310.9ms max=320.5ms
+m=49152 KiB t=6 p=1  min=219.0ms mean=236.0ms max=278.0ms
+m=65536 KiB t=8 p=1  min=395.9ms mean=410.5ms max=420.5ms
+
+== 默认参数 m=65536 KiB t=12 p=1（7 次）==
+m=65536 KiB t=12 p=1  min=580.4ms mean=591.9ms max=600.5ms
+
+== 端到端解锁 e2e（建默认参数库 + format::unlock）x7 ==
+e2e unlock min=587.6ms mean=603.3ms max=618.9ms
+== 端到端解锁复测 x5 ==
+e2e unlock min=582.1ms mean=619.2ms max=666.9ms
+
+== 对照：1.0.0 旧参数 47104/3（同机同二进制）==
+m=47104 KiB t=3 p=1  min=112.6ms mean=115.7ms max=121.3ms

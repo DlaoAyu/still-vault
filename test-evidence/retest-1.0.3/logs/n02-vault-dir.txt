@@ -1,0 +1,16 @@
+total 36
+drwxr-xr-x 2 trae trae  4096 12月 23 14:57 .
+drwxrwxrwt 1 root root 12288 12月 23 14:57 ..
+-rw------- 1 trae trae  3701 12月 23 14:57 vault.svvault
+-rw------- 1 trae trae  4068 12月 23 14:57 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:57 vault.svvault.bak1.meta
+-rw------- 1 trae trae  3893 12月 23 14:57 vault.svvault.bak2
+-rw------- 1 trae trae    58 12月 23 14:57 vault.svvault.bak2.meta
+total 36
+drwxr-xr-x 2 trae trae  4096 12月 23 14:59 .
+drwxrwxrwt 1 root root 12288 12月 23 14:59 ..
+-rw------- 1 trae trae  3701 12月 23 14:59 vault.svvault
+-rw------- 1 trae trae  4068 12月 23 14:59 vault.svvault.bak1
+-rw------- 1 trae trae    67 12月 23 14:59 vault.svvault.bak1.meta
+-rw------- 1 trae trae  3893 12月 23 14:59 vault.svvault.bak2
+-rw------- 1 trae trae    58 12月 23 14:59 vault.svvault.bak2.meta

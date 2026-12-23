@@ -1,0 +1,36 @@
+# 1.0.3 终版复核记录（测试方执行）2026-12-23 15:10:44
+HEAD=fa8e735 fix: 修复 R-01 并统一全部写库路径为事务式，升级到 1.0.3
+
+== 产物 ==
+2027189 dist/StillVault-1.0.3-x64-portable.zip
+1824771 dist/StillVault-Setup-1.0.3-x64.exe
+3877888 /tmp/d103/stillvault.exe
+d2756e5ebe2b965d7bcecbe8c00c461446e1f23248fee99b1c23977600c4cce4  dist/StillVault-1.0.3-x64-portable.zip
+9d0ee3d81fa1c6e7504c7f630c24ef2ce96a6c7eb802fc0d173efdf536852952  dist/StillVault-Setup-1.0.3-x64.exe
+56a9239b774a31a8340400e77773c25eba4fcc13df341fb457803530f97fa47e  /tmp/d103/stillvault.exe
+构建报告：ZIP d2756e5e… / NSIS 9d0ee3d8… / exe 56a9239b…
+
+== 自动化测试 ==
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+测试名总数：102
+
+== KDF ==
+m=65536 KiB t=12 p=1  min=641.7ms mean=665.6ms max=688.0ms
+e2e unlock min=618.8ms mean=634.7ms max=667.5ms
+
+== 依赖 ==
+cargo tree 网络客户端依赖：0
+ELF NEEDED：libgcc_s.so.1 libm.so.6 libc.so.6 
+
+== 写路径审计（app crate） ==
+unlocked.as_mut() 命中：1
+commit_update 调用点：13
+仍直接改 vault 的位置（排除冒烟播种与事务实现）：
+crates/stillvault-app/src/app.rs:613:            let sid = match unlocked.vault.systems.iter().position(|s| &s.name == sname) {
+crates/stillvault-app/src/app.rs:614:                Some(pos) => unlocked.vault.systems[pos].id,
+crates/stillvault-app/src/app.rs:617:                    unlocked.vault.systems.push(stillvault_core::model::System {
+crates/stillvault-app/src/app.rs:638:            let sys = unlocked.vault.find_system_mut(sid).unwrap();
+crates/stillvault-app/src/app.rs:662:            unlocked.vault.find_environment_mut(eid).unwrap().accounts.push(
