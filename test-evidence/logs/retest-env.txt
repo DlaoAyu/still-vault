@@ -1,0 +1,14 @@
+# 1.0.1 复测 2026-12-23 13:52:29
+## host: 5 vCPU  GiB, uname: Linux 6.18.5
+## HEAD: cb3eab3 test: 收录第三阶段测试报告、用例与证据（内容未修改）
+
+== 缺失运行条件检查 ==
+cc       MISSING
+gcc      MISSING
+ld       MISSING
+Xvfb     MISSING
+openbox  MISSING
+wine     MISSING
+strings  MISSING
+libxkbcommon-x11: MISSING
+apt 源: 网络不可达（mirrors.volces.com 连接失败，无法安装 gcc/wine/xvfb）

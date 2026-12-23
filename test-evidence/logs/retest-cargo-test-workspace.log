@@ -1,0 +1,534 @@
+warning: unused import: `EnvPreset`
+  --> crates/stillvault-core/src/backup.rs:13:14
+   |
+13 |     Account, EnvPreset, Environment, System, Vault, VaultCounts,
+   |              ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `now_unix`
+ --> crates/stillvault-core/src/import.rs:9:5
+  |
+9 |     now_unix, Account, EnvPreset, Environment, System, SystemType, Vault, MAX_ACCOUNT_NOTES,
+  |     ^^^^^^^^
+
+warning: unused variable: `meta_len`
+   --> crates/stillvault-core/src/format.rs:115:9
+    |
+115 |     let meta_len = c.pos;
+    |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_meta_len`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/stillvault-core/src/import.rs:199:9
+    |
+199 |     let mut end_row = |fields: &mut Vec<String>, field: &mut String, rows: &mut Vec<CsvRow>, line: usize| {
+    |         ----^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `target_system`
+   --> crates/stillvault-core/src/import.rs:449:14
+    |
+449 |         let (target_system, target_env) = match &options.target {
+    |              ^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_target_system`
+
+warning: method `classes` is never used
+  --> crates/stillvault-core/src/generator.rs:55:8
+   |
+39 | impl GeneratorOptions {
+   | --------------------- method in this implementation
+...
+55 |     fn classes(&self) -> Vec<&'static str> {
+   |        ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `to_highlights` is never used
+   --> crates/stillvault-core/src/search.rs:110:4
+    |
+110 | fn to_highlights(ranges: &[(usize, usize)]) -> Vec<Highlight> {
+    |    ^^^^^^^^^^^^^
+
+warning: `stillvault-core` (lib) generated 7 warnings (run `cargo fix --lib -p stillvault-core` to apply 5 suggestions)
+warning: unused import: `now_unix`
+ --> crates/stillvault-core/src/import.rs:9:5
+  |
+9 |     now_unix, Account, EnvPreset, Environment, System, SystemType, Vault, MAX_ACCOUNT_NOTES,
+  |     ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `unlocked`
+   --> crates/stillvault-core/src/format.rs:404:21
+    |
+404 |         let (bytes, unlocked) = create("correct horse battery", "我的密码库", kdf, 100).unwrap();
+    |                     ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_unlocked`
+
+warning: value assigned to `bytes` is never read
+   --> crates/stillvault-core/src/format.rs:423:14
+    |
+423 |         let (mut bytes, unlocked) = create("master", "库", test_kdf(), 0).unwrap();
+    |              ^^^^^^^^^ this value is reassigned later and never used
+...
+437 |         bytes = u.serialize().unwrap();
+    |         ----- `bytes` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `stillvault-core` (lib test) generated 8 warnings (5 duplicates) (run `cargo fix --lib -p stillvault-core --tests` to apply 2 suggestions)
+warning: unused import: `Ordering`
+ --> crates/stillvault-app/src/platform.rs:2:37
+  |
+2 | use std::sync::atomic::{AtomicBool, Ordering};
+  |                                     ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `FontId`
+ --> crates/stillvault-app/src/screens/dialogs.rs:2:27
+  |
+2 |     self, Align, Color32, FontId, Layout, Margin, RichText, Rounding, Stroke, Vec2,
+  |                           ^^^^^^
+
+warning: unused import: `paint`
+  --> crates/stillvault-app/src/screens/dialogs.rs:17:20
+   |
+17 | use crate::icons::{paint, Icon};
+   |                    ^^^^^
+
+warning: unused imports: `Align` and `Layout`
+ --> crates/stillvault-app/src/screens/import.rs:2:11
+  |
+2 |     self, Align, Color32, Grid, Layout, Margin, RichText, Rounding, Stroke, Vec2,
+  |           ^^^^^                 ^^^^^^
+
+warning: unused imports: `ColumnMapping`, `CsvDocument`, `ImportPlan`, and `ImportResult`
+ --> crates/stillvault-app/src/screens/import.rs:5:28
+  |
+5 |     apply, auto_map, plan, ColumnMapping, CsvDocument, DuplicatePolicy, ImportOptions,
+  |                            ^^^^^^^^^^^^^  ^^^^^^^^^^^
+6 |     ImportPlan, ImportResult, ImportTarget, PREVIEW_ROWS,
+  |     ^^^^^^^^^^  ^^^^^^^^^^^^
+
+warning: unused import: `Dialog`
+ --> crates/stillvault-app/src/screens/import.rs:9:23
+  |
+9 | use crate::app::{App, Dialog, Screen, TargetMode, ToastKind};
+  |                       ^^^^^^
+
+warning: unused import: `Color32`
+ --> crates/stillvault-app/src/screens/settings.rs:2:18
+  |
+2 |     self, Align, Color32, Layout, Margin, RichText, Rounding, Stroke, Vec2,
+  |                  ^^^^^^^
+
+warning: unused imports: `FontId` and `Response`
+ --> crates/stillvault-app/src/screens/workspace.rs:2:27
+  |
+2 |     self, Align, Color32, FontId, Layout, Margin, Rect, Response, RichText, Rounding, Sense,
+  |                           ^^^^^^                        ^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/search.rs:267:8
+    |
+267 |     ui.allocate_ui_at_rect(inner, |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:174:8
+    |
+174 |     ui.allocate_ui_at_rect(header.shrink2(Vec2::new(12.0, 0.0)), |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:196:8
+    |
+196 |     ui.allocate_ui_at_rect(filter_rect.shrink2(Vec2::new(12.0, 7.0)), |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:282:8
+    |
+282 |     ui.allocate_ui_at_rect(inner, |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:356:8
+    |
+356 |     ui.allocate_ui_at_rect(header.shrink2(Vec2::new(16.0, 10.0)), |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:431:8
+    |
+431 |     ui.allocate_ui_at_rect(header.shrink2(Vec2::new(16.0, 0.0)), |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:474:8
+    |
+474 |     ui.allocate_ui_at_rect(table_header.shrink2(Vec2::new(16.0, 0.0)), |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:504:12
+    |
+504 |         ui.allocate_ui_at_rect(
+    |            ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:570:8
+    |
+570 |     ui.allocate_ui_at_rect(inner, |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `eframe::egui::Ui::allocate_ui_at_rect`: Use `allocate_new_ui` instead
+   --> crates/stillvault-app/src/screens/workspace.rs:663:8
+    |
+663 |     ui.allocate_ui_at_rect(header.shrink2(Vec2::new(16.0, 0.0)), |ui| {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/stillvault-app/src/app.rs:507:13
+    |
+507 |         let mut unlock = UnlockState {
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/stillvault-app/src/app.rs:602:13
+    |
+602 |         let mut dummy = |name: &str, env: &str, user: &str, pw: &str| {
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: unused variable: `ui`
+  --> crates/stillvault-app/src/screens/search.rs:70:77
+   |
+70 |                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+   |                                                                             ^^ help: if this is intentional, prefix it with an underscore: `_ui`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `title` is never used
+  --> crates/stillvault-app/src/app.rs:41:12
+   |
+40 | impl Screen {
+   | ----------- method in this implementation
+41 |     pub fn title(self) -> &'static str {
+   |            ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `system_query` is never read
+  --> crates/stillvault-app/src/app.rs:93:9
+   |
+88 | pub struct Selection {
+   |            --------- field in this struct
+...
+93 |     pub system_query: String,
+   |         ^^^^^^^^^^^^
+
+warning: field `missing` is never read
+   --> crates/stillvault-app/src/app.rs:176:9
+    |
+167 | pub struct RecoveryState {
+    |            ------------- field in this struct
+...
+176 |     pub missing: bool,
+    |         ^^^^^^^
+
+warning: field `busy` is never read
+   --> crates/stillvault-app/src/app.rs:222:9
+    |
+205 | pub struct BackupState {
+    |            ----------- field in this struct
+...
+222 |     pub busy: bool,
+    |         ^^^^
+
+warning: field `instance_lock` is never read
+   --> crates/stillvault-app/src/app.rs:453:9
+    |
+412 | pub struct App {
+    |            --- field in this struct
+...
+453 |     pub instance_lock: Option<std::fs::File>,
+    |         ^^^^^^^^^^^^^
+
+warning: methods `counts`, `selected_env`, `current_env_of_account`, `reload_vault`, `unlock_start`, and `request_close_dialog` are never used
+    --> crates/stillvault-app/src/app.rs:697:12
+     |
+ 458 | impl App {
+     | -------- methods in this implementation
+...
+ 697 |     pub fn counts(&self) -> stillvault_core::VaultCounts {
+     |            ^^^^^^
+...
+ 722 |     pub fn selected_env(&self) -> Option<&stillvault_core::model::Environment> {
+     |            ^^^^^^^^^^^^
+...
+ 738 |     pub fn current_env_of_account(&self) -> Option<Uuid> {
+     |            ^^^^^^^^^^^^^^^^^^^^^^
+...
+ 859 |     pub fn reload_vault(&mut self) -> Result<(), String> {
+     |            ^^^^^^^^^^^^
+...
+ 908 |     pub fn unlock_start(&mut self) {
+     |            ^^^^^^^^^^^^
+...
+1474 |     pub fn request_close_dialog(&mut self) {
+     |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `short_hash` is never used
+    --> crates/stillvault-app/src/app.rs:1766:8
+     |
+1766 | pub fn short_hash(bytes: &[u8]) -> String {
+     |        ^^^^^^^^^^
+
+warning: multiple variants are never constructed
+  --> crates/stillvault-app/src/icons.rs:9:5
+   |
+ 4 | pub enum Icon {
+   |          ---- variants in this enum
+...
+ 9 |     Unlock,
+   |     ^^^^^^
+...
+16 |     XCircle,
+   |     ^^^^^^^
+...
+32 |     More,
+   |     ^^^^
+33 |     ChevronRight,
+   |     ^^^^^^^^^^^^
+34 |     ChevronDown,
+   |     ^^^^^^^^^^^
+35 |     ArrowLeft,
+36 |     ArrowRight,
+   |     ^^^^^^^^^^
+...
+46 |     Help,
+   |     ^^^^
+   |
+   = note: `Icon` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `clipboard_clear_if_matches` is never used
+   --> crates/stillvault-app/src/platform.rs:171:8
+    |
+171 | pub fn clipboard_clear_if_matches(expected: &str) -> Result<bool, String> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `pick_directory` is never used
+   --> crates/stillvault-app/src/platform.rs:272:8
+    |
+272 | pub fn pick_directory(_title: &str) -> Option<PathBuf> {
+    |        ^^^^^^^^^^^^^^
+
+warning: variant `MoveSystem` is never constructed
+  --> crates/stillvault-app/src/screens/workspace.rs:29:5
+   |
+14 | enum WsAction {
+   |      -------- variant in this enum
+...
+29 |     MoveSystem(Uuid, i32),
+   |     ^^^^^^^^^^
+
+warning: constant `BRAND_800` is never used
+ --> crates/stillvault-app/src/theme.rs:7:11
+  |
+7 | pub const BRAND_800: Color32 = Color32::from_rgb(0x0A, 0x3E, 0x39);
+  |           ^^^^^^^^^
+
+warning: constant `BRAND_400` is never used
+  --> crates/stillvault-app/src/theme.rs:11:11
+   |
+11 | pub const BRAND_400: Color32 = Color32::from_rgb(0x2A, 0x85, 0x79);
+   |           ^^^^^^^^^
+
+warning: constant `SURFACE_SUNKEN` is never used
+  --> crates/stillvault-app/src/theme.rs:18:11
+   |
+18 | pub const SURFACE_SUNKEN: Color32 = Color32::from_rgb(0xF2, 0xF4, 0xF3);
+   |           ^^^^^^^^^^^^^^
+
+warning: constant `TEXT_ON_BRAND` is never used
+  --> crates/stillvault-app/src/theme.rs:27:11
+   |
+27 | pub const TEXT_ON_BRAND: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
+   |           ^^^^^^^^^^^^^
+
+warning: constant `DANGER_700` is never used
+  --> crates/stillvault-app/src/theme.rs:29:11
+   |
+29 | pub const DANGER_700: Color32 = Color32::from_rgb(0x7F, 0x1B, 0x14);
+   |           ^^^^^^^^^^
+
+warning: field `response` is never read
+  --> crates/stillvault-app/src/widgets.rs:51:9
+   |
+50 | pub struct IconClick {
+   |            --------- field in this struct
+51 |     pub response: Response,
+   |         ^^^^^^^^
+
+warning: function `help_text` is never used
+   --> crates/stillvault-app/src/widgets.rs:206:8
+    |
+206 | pub fn help_text(ui: &mut Ui, text: &str) {
+    |        ^^^^^^^^^
+
+warning: function `panel_scroll` is never used
+   --> crates/stillvault-app/src/widgets.rs:326:8
+    |
+326 | pub fn panel_scroll<'a>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
+    |        ^^^^^^^^^^^^
+
+warning: function `right_aligned` is never used
+   --> crates/stillvault-app/src/widgets.rs:347:8
+    |
+347 | pub fn right_aligned(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    |        ^^^^^^^^^^^^^
+
+warning: function `spacer` is never used
+   --> crates/stillvault-app/src/widgets.rs:351:8
+    |
+351 | pub fn spacer(ui: &mut Ui, h: f32) {
+    |        ^^^^^^
+
+warning: function `horizontal_scroll_rows` is never used
+   --> crates/stillvault-app/src/widgets.rs:355:8
+    |
+355 | pub fn horizontal_scroll_rows(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `stillvault-app` (bin "stillvault" test) generated 43 warnings (run `cargo fix --bin "stillvault" -p stillvault-app --tests` to apply 11 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.55s
+     Running unittests src/main.rs (target/debug/deps/stillvault-b59d2bda4e25f312)
+
+running 7 tests
+test app::tests::ctrl_c_copies_password_when_not_typing ... ok
+test app::tests::ctrl_c_does_not_hijack_text_editing ... ok
+test screens::auth::tests::mismatch_error_clears_after_confirm_fixed ... ok
+test app::tests::new_system_selection_drops_previous_account ... ok
+test screens::auth::tests::mismatch_error_clears_when_confirm_emptied ... ok
+test screens::auth::tests::mismatch_error_stays_while_still_different ... ok
+test screens::auth::tests::refresh_does_not_touch_unrelated_errors ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/stillvault_core-a441063e664d6cb7)
+
+running 81 tests
+test backup::tests::backup_contains_no_plaintext ... ok
+test backup::tests::export_open_roundtrip ... ok
+test backup::tests::password_limit_is_enforced_on_backup_too ... ok
+test backup::tests::tampered_backup_is_rejected ... ok
+test backup::tests::merge_skips_conflicts_and_adds_new_items ... ok
+test backup::tests::merge_adds_new_system_and_environment ... ok
+test clipboard::tests::countdown_and_expiry ... ok
+test clipboard::tests::fingerprint_detects_replacement ... ok
+test clipboard::tests::zero_seconds_never_clears_but_keeps_digest ... ok
+test crypto::tests::aead_detects_bitflip ... ok
+test crypto::tests::default_kdf_params_meet_security_budget ... ok
+test backup::tests::adopt_replaces_current_and_reseals_passwords ... ok
+test crypto::tests::rejects_out_of_range_kdf_params ... ok
+test crypto::tests::subkeys_are_separated ... ok
+test crypto::tests::verifier_roundtrip ... ok
+test crypto::tests::dek_wrap_roundtrip_and_wrong_key_fails ... ok
+test crypto::tests::kdf_is_deterministic_and_salted ... ok
+test backup::tests::wrong_passphrase_is_reported_as_backup_auth ... ok
+test format::tests::payload_ciphertext_differs_each_save_due_to_nonce ... ok
+test format::tests::plaintext_never_appears_in_file ... ok
+test format::tests::create_unlock_roundtrip ... ok
+test format::tests::rejects_oversized_system_notes_before_write ... ok
+test format::tests::tampering_any_region_is_detected ... ok
+test format::tests::truncation_is_detected ... ok
+test format::tests::change_password_invalidates_old ... ok
+test generator::tests::ambiguous_can_be_included_when_disabled ... ok
+test format::tests::save_preserves_password_seals ... ok
+test format::tests::unauthenticated_checksum_recompute_still_fails_aead ... ok
+test generator::tests::master_password_policy ... ok
+test format::tests::wrong_password_is_rejected ... ok
+test generator::tests::rejects_invalid_options ... ok
+test generator::tests::strength_estimates_are_sane ... ok
+test generator::tests::only_selected_classes_appear ... ok
+test import::tests::auto_mapping_recognizes_chinese_headers ... ok
+test import::tests::duplicate_policies_work ... ok
+test generator::tests::length_and_classes_are_guaranteed ... ok
+test import::tests::fixed_target_ignores_csv_hierarchy ... ok
+test import::tests::import_into_new_hierarchy_seals_passwords ... ok
+test import::tests::parse_crlf_and_skips_blank_lines ... ok
+test import::tests::parse_gbk_encoded_file ... ok
+test import::tests::parse_quotes_commas_and_multiline_fields ... ok
+test import::tests::plan_reports_row_errors_with_line_numbers ... ok
+test import::tests::rejects_unclosed_quote ... ok
+test import::tests::same_system_multiple_rows_does_not_duplicate_system ... ok
+test import::tests::template_is_static_and_contains_no_secrets ... ok
+test model::tests::cascade_removal ... ok
+test model::tests::default_settings_are_valid ... ok
+test model::tests::rejects_duplicate_environment_names_case_insensitive ... ok
+test model::tests::rejects_invalid_lengths_and_missing_values ... ok
+test search::tests::empty_query_returns_nothing ... ok
+test search::tests::finds_all_documented_fields ... ok
+test generator::tests::ambiguous_characters_are_excluded ... ok
+test search::tests::lower_mapping_handles_non_ascii ... ok
+test search::tests::passwords_are_never_searchable ... ok
+test search::tests::results_are_grouped_by_system ... ok
+test search::tests::scope_limits_results ... ok
+test search::tests::search_is_case_insensitive_and_highlights ... ok
+test secrets::tests::empty_and_invalid_secret_validation ... ok
+test secrets::tests::password_is_bound_to_account_id ... ok
+test secrets::tests::password_roundtrip_and_zeroize ... ok
+test secrets::tests::reseal_moves_between_keys ... ok
+test secrets::tests::tampered_secret_is_rejected ... ok
+test import::tests::five_hundred_rows_import_quickly ... ok
+test store::tests::corrupt_copy_keeps_original ... ok
+test search::tests::handles_two_thousand_accounts_within_budget ... ok
+test store::tests::ignores_oversized_file ... ok
+test generator::tests::thousand_generations_are_distinct ... ok
+test store::tests::read_only_directory_is_reported ... ok
+test store::tests::failed_write_leaves_original_intact ... ok
+test store::tests::kdf_params_are_stored_in_header ... ok
+test store::tests::refuses_to_overwrite_on_init ... ok
+test store::tests::write_read_and_verify ... ok
+test store::tests::writer_lock_is_exclusive ... ok
+test throttle::tests::corrupt_state_is_treated_as_empty ... ok
+test store::tests::write_rejects_corrupt_container_and_keeps_backup_untouched ... ok
+test throttle::tests::reset_clears_state ... ok
+test throttle::tests::throttle_path_is_next_to_vault ... ok
+test throttle::tests::wait_schedule_matches_requirements ... ok
+test store::tests::restore_rotates_current_version ... ok
+test throttle::tests::failures_persist_across_instances ... ok
+test store::tests::six_saves_keep_five_backups ... ok
+
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/pipeline.rs (target/debug/deps/pipeline-3547d8713b6082ac)
+
+running 6 tests
+test tampered_store_write_is_rejected ... ok
+test csv_import_persists_encrypted_and_is_searchable ... ok
+test two_writer_locks_are_exclusive_and_released ... ok
+test rolling_backup_can_be_opened_as_backup_source ... ok
+test end_to_end_lifecycle ... ok
+test two_thousand_accounts_roundtrip_within_budget ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+   Doc-tests stillvault_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
