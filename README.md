@@ -88,7 +88,7 @@ sudo apt install mingw-w64 nsis zip        # Debian/Ubuntu
 | --- | --- |
 | `--vault <path>` | 指定库文件路径（覆盖配置） |
 | `--smoke` | 冒烟模式：在临时目录建库解锁并打印 `SMOKE first_frame_ms=…`，随后自动退出 |
-| `--hold-secs <n>` | 冒烟模式下保持窗口 n 秒后退出 |
+| `--hold-secs <n>` | 运行 n 秒后自动退出（配合 `--smoke` 用于 CI 与截图取证） |
 
 环境变量 `STILLVAULT_CONFIG_DIR` 可覆盖配置目录（测试隔离用）。
 
