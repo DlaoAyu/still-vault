@@ -26,7 +26,7 @@
   --font-mono:"Cascadia Mono","Consolas",ui-monospace,SFMono-Regular,"DejaVu Sans Mono","Noto Sans Mono",monospace;
 
   --row-h:52px; --ghead-h:44px; --pad-x:16px;
-  --c-name:190px; --c-url:316px; --c-upd:88px; --c-act:136px;
+  --c-name:190px; --c-url:284px; --c-upd:88px; --c-act:136px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -291,7 +291,9 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
       <button class="btn" data-w="960">960</button>
       <button class="btn" data-w="1040">1040</button>
       <button class="btn" data-w="1060">1060</button>
-      <button class="btn" data-w="1120">1120</button>
+      <button class="btn" data-w="1080">1080</button>
+      <button class="btn" data-w="1100">1100</button>
+      <button class="btn on" data-w="1120">1120</button>
       <button class="btn" data-w="1200">1200</button>
       <button class="btn on" data-w="1280">1280</button>
       <button class="btn" data-w="1440">1440</button>
@@ -305,11 +307,11 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
     </div>
     <div class="sep"></div>
     <div class="grp" style="font-family:var(--font-mono);font-size:11px;color:var(--text-2)">
-      内容宽 <b id="m-inner">730.0</b> ·
-      可分配 <b id="m-cols">698.0</b> ·
-      账号 <b id="m-name">189.8</b> ·
-      地址 <b id="m-url">284.2</b> ·
-      文本 <b id="m-tb">244.2</b> ·
+      外宽 <b id="m-outer">732</b> ·
+      inner <b id="m-inner">698</b> ·
+      账号 <b id="m-name">190</b> ·
+      地址 <b id="m-url">284</b> ·
+      文本 <b id="m-tb">244</b> ·
       <span id="m-state" style="color:var(--brand-600)">四列显示</span>
     </div>
   </div>
@@ -317,10 +319,10 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
   <!-- ============ ① 主列表 ============ -->
   <section id="s1">
     <div class="sec-head"><span class="no">R1·R2</span><h2>主列表：列宽重分配 + 复制按钮紧贴文本</h2>
-      <span class="cap">切换窗口宽，列宽按 <code>clamp(inner×0.26,140,220)</code> 实时重算</span></div>
+      <span class="cap">切换窗口宽，列宽按 <code>clamp(round(inner×0.272),140,220)</code> 实时重算</span></div>
 
     <div class="stage">
-      <div id="win1" class="win" style="width:1280px;--c-name:189.8px;--c-url:284.2px">
+      <div id="win1" class="win" style="width:1280px;--c-name:190px;--c-url:284px">
         <!-- 标题栏 -->
         <div class="titlebar">
           <div class="brandmark"><svg width="14" height="14"><use href="#i-shield"/></svg></div>
@@ -396,8 +398,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
               <div class="gbody">
                 <!-- 列宽标注 -->
                 <div class="annline">
-                  <span class="seg" style="width:var(--c-name)">账号 <b id="a-name">189.8</b></span>
-                  <span class="seg" style="width:var(--c-url)">地址 / 主机 <b id="a-url">284.2</b>　（文本 ≤ <b id="a-tb">244.2</b>）</span>
+                  <span class="seg" style="width:var(--c-name)">账号 <b id="a-name">190</b></span>
+                  <span class="seg" style="width:var(--c-url)">地址 / 主机 <b id="a-url">284</b>　（文本 ≤ <b id="a-tb">244</b>）</span>
                   <span class="seg" style="width:88px">更新 88</span>
                   <span class="seg" style="width:136px">操作 136</span>
                 </div>
@@ -560,24 +562,24 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
           </div>
         </div>
       </div>
-      <div class="stage-note" id="w1note">1280×800 · 100% 缩放 · 卡片内容宽 730 / 四列可分配 698 → 账号 189.8 / 地址 284.2 / 更新 88 / 操作 136（合计 698）</div>
+      <div class="stage-note" id="w1note">1280×800 · 100% 缩放 · 卡片外宽 732 / inner 698 → 账号 190 / 地址 284 / 更新 88 / 操作 136（合计 698）</div>
     </div>
 
     <div class="two" style="margin-top:18px">
       <div>
         <p class="cap-sm">列宽速查（由同一公式实时计算）</p>
         <table class="spec" id="specTable">
-          <thead><tr><th>窗口宽</th><th>内容宽</th><th>可分配</th><th>账号列</th><th>地址列</th><th>文本预算</th><th>更新</th><th>操作</th></tr></thead>
+          <thead><tr><th>窗口宽</th><th>卡片外宽</th><th>inner</th><th>账号列</th><th>地址列</th><th>文本预算</th><th>更新</th><th>操作</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
       <div>
         <p class="cap-sm">要点（R1 / R2）</p>
         <ul class="notes">
-          <li>账号列 = <code>clamp(inner×0.26, 140, 220)</code>；地址列 = <code>(inner − 32) − 账号 − 224</code>，吸收全部余量（−32 为行内左右边距，PRD 未扣，见 UI-SPEC C-12）。</li>
+          <li>账号列 = <code>clamp(round(inner×0.272), 140, 220)</code>；地址列 = <code>inner − 账号 − 224</code>，四列合计恒等于 inner（1280 → 698），「删除」图标不再越界。</li>
           <li>复制按钮左缘 = <code>x_url + min(测量宽, 列宽−40) + 6</code>；右缘恒距列右 6 DIP，永不贴「更新」列。</li>
           <li>短地址（<code>10.0.0.8</code>）时按钮紧跟文字；长地址（32 字符）仍完整显示；空地址显示 <code>—</code> 且按钮 40% 禁用。</li>
-          <li>窗口 ≲ 1050（卡片内容宽 &lt; 544）时地址列隐藏，账号列 198 DIP 独占；不出现横向滚动条。</li>
+          <li>断点：卡片外宽 &lt; 568（等价 inner &lt; 534）隐藏地址列 —— 960/1040/1060 隐藏，1080 起显示，显示档地址列最小 165 DIP。</li>
         </ul>
       </div>
     </div>
@@ -700,7 +702,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
         </div>
         <ul class="notes">
           <li>箭头槽位 16×16 位于 <code>x = 13</code>（竖条右缘 5 + 8）；文本起点 35（+6）。</li>
-          <li>子矩形：新建账号 / 编辑 / 删除 / 复制主机地址 / 预设 chip → 命中时不折叠。</li>
+          <li>子矩形（命中时不折叠）：新建账号 / 编辑 / 删除 / 复制主机地址 / <b>预设 chip</b>。</li>
+          <li><b>chip 是信息标签，不可点</b>：无任何动作、悬停时组头不变色、光标保持默认箭头（PRD 修订 01 · P-02）。</li>
           <li>判定顺序：先算 <code>over_child</code>，再决定是否注册折叠热区；组头只在 <code>!over_child</code> 时变色。</li>
           <li><span class="kbd">Tab</span> 到组头，<span class="kbd">Enter</span> / <span class="kbd">Space</span> 切换；焦点环 2 DIP 内侧。</li>
         </ul>
@@ -747,7 +750,7 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
         <div class="main" style="height:700px;display:block;position:relative">
           <!-- 背景内容（虚化感由遮罩承担） -->
           <div style="padding:16px">
-            <div class="annline"><span class="seg" style="width:189.8px">账号 189.8</span><span class="seg" style="width:284.2px">地址 284.2</span><span class="seg" style="width:88px">更新</span><span class="seg" style="width:136px">操作</span></div>
+            <div class="annline"><span class="seg" style="width:190px">账号 190</span><span class="seg" style="width:284px">地址 284</span><span class="seg" style="width:88px">更新</span><span class="seg" style="width:136px">操作</span></div>
             <div class="row"><div class="c-name"><div class="u">app_rw</div><div class="r">应用读写</div></div>
               <div class="c-url" data-url="db-prod-01.corp.internal:3306"><span class="addr">db-prod-01.corp.internal:3306</span><button class="ibtn cbtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div>
               <div class="c-upd">2025-11-18</div>
@@ -872,7 +875,7 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
     <div style="display:block">
       <div>
         <p class="cap-sm" style="color:var(--text-2)">1.0.5（现状）· 账号 306 / 地址 168 / 文本预算 134　<span style="color:var(--text-4)">（PRD 文字里的 338 为未扣行内边距的算术值）</span></p>
-        <div class="win" style="width:730px;--c-name:306px;--c-url:168px">
+        <div class="win" style="width:732px;--c-name:306px;--c-url:168px">
           <div class="thead" style="border-top:1px solid var(--border-1)">
             <div class="h" style="flex:0 0 306px">账号</div>
             <div class="h" style="flex:0 0 168px">地址 / 主机</div>
@@ -905,17 +908,17 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
         </ul>
       </div>
       <div>
-        <p class="cap-sm" style="color:var(--success-700)">1.0.6（本设计）· 账号 189.8 / 地址 284.2 / 文本预算 244.2</p>
-        <div class="win" style="width:730px;--c-name:189.8px;--c-url:284.2px">
+        <p class="cap-sm" style="color:var(--success-700)">1.0.6（本设计）· 账号 190 / 地址 284 / 文本预算 244</p>
+        <div class="win" style="width:732px;--c-name:190px;--c-url:284px">
           <div class="thead" style="border-top:1px solid var(--border-1)">
-            <div class="h" style="flex:0 0 189.8px">账号</div>
-            <div class="h" style="flex:0 0 284.2px">地址 / 主机</div>
+            <div class="h" style="flex:0 0 190px">账号</div>
+            <div class="h" style="flex:0 0 284px">地址 / 主机</div>
             <div class="h" style="flex:0 0 88px">更新</div>
             <div class="h" style="flex:0 0 136px">操作</div>
           </div>
           <div class="row">
-            <div class="c-name" style="flex:0 0 189.8px"><div class="u">app_rw</div><div class="r">应用读写</div></div>
-            <div class="c-url" data-url="db-prod-01.corp.internal:3306" style="flex:0 0 284.2px">
+            <div class="c-name" style="flex:0 0 190px"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+            <div class="c-url" data-url="db-prod-01.corp.internal:3306" style="flex:0 0 284px">
               <span class="addr">db-prod-01.corp.internal:3306</span>
               <button class="ibtn cbtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
             </div>
@@ -923,8 +926,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
             <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
           </div>
           <div class="row">
-            <div class="c-name" style="flex:0 0 189.8px"><div class="u">app_ro</div><div class="r">应用只读</div></div>
-            <div class="c-url" data-url="10.0.0.8" style="flex:0 0 284.2px">
+            <div class="c-name" style="flex:0 0 190px"><div class="u">app_ro</div><div class="r">应用只读</div></div>
+            <div class="c-url" data-url="10.0.0.8" style="flex:0 0 284px">
               <span class="addr">10.0.0.8</span>
               <button class="ibtn cbtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
             </div>
@@ -933,8 +936,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
           </div>
         </div>
         <ul class="notes" style="color:var(--success-700)">
-          <li>32 字符地址完整显示（约 211 DIP ≤ 244.2），无需悬停。</li>
-          <li>复制按钮紧跟文字（<code>10.0.0.8</code> 测量 52.8 → 按钮左缘距地址列起点 58.8 DIP），右缘距「更新」列 197.4 DIP。</li>
+          <li>32 字符地址完整显示（约 211 DIP ≤ 244），无需悬停。</li>
+          <li>复制按钮紧跟文字（<code>10.0.0.8</code> 测量 52.8 → 按钮左缘距地址列起点 58.8 DIP），右缘距「更新」列 197.2 DIP。</li>
           <li>用户名收窄但 <code>ops@corp.local</code> / <code>readonly_01</code> 仍可读；超长时悬停看全文。</li>
         </ul>
       </div>
@@ -951,6 +954,7 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
       <div class="state"><div class="demo"><span class="mono" style="font-size:11px;color:var(--text-3)">—</span><button class="ibtn" style="margin-left:6px" disabled><svg width="16" height="16"><use href="#i-copy"/></svg></button></div><div class="cap">空地址 · 40% 禁用</div></div>
       <div class="state" style="min-width:220px"><div class="demo" style="border-style:solid;background:var(--surface-2)"><svg width="16" height="16" style="color:var(--text-3)"><use href="#i-chevron-right"/></svg><span style="font-size:13px;font-weight:600;margin-left:6px">生产</span><span style="font-size:11px;color:var(--text-3);margin-left:8px">3 个账号</span></div><div class="cap">折叠组头 · ▸ 0°</div></div>
       <div class="state" style="min-width:220px"><div class="demo" style="border-style:solid;background:var(--surface-3)"><svg width="16" height="16" style="color:var(--text-2);transform:rotate(90deg)"><use href="#i-chevron-right"/></svg><span style="font-size:13px;font-weight:600;margin-left:6px">生产</span><span style="font-size:11px;color:var(--text-3);margin-left:8px">3 个账号</span></div><div class="cap">悬停热区 · ▾ 90°</div></div>
+      <div class="state" style="min-width:230px"><div class="demo" style="border-style:solid;background:var(--surface-2)"><svg width="16" height="16" style="color:var(--text-3);transform:rotate(90deg)"><use href="#i-chevron-right"/></svg><span style="font-size:13px;font-weight:600;margin-left:6px">生产</span><span class="chip p" style="margin-left:6px;box-shadow:0 0 0 1px #C42B1C inset"><svg width="12" height="12"><use href="#i-shield"/></svg>生产</span></div><div class="cap">chip 悬停 · 组头不变色 / 非手型</div></div>
     </div>
 
     <div class="two" style="margin-top:20px">
@@ -969,22 +973,22 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
           </div>
         </div>
         <ul class="notes">
-          <li>inner 454 &lt; 544 → 不渲染地址列与按钮；复制入口退回右键菜单与详情栏。</li>
+          <li>卡片外宽 456 &lt; 568 → 不渲染地址列与按钮；复制入口退回右键菜单与详情栏。</li>
           <li>无横向滚动条，操作列 136 DIP 完整可见。</li>
         </ul>
       </div>
       <div>
         <p class="cap-sm">1120 断点台阶（已知，需截图备案）</p>
         <table class="spec">
-          <thead><tr><th>窗口宽</th><th>内容宽</th><th>账号列</th><th>地址列</th></tr></thead>
+          <thead><tr><th>窗口宽</th><th>卡片外宽</th><th>账号列</th><th>地址列</th></tr></thead>
           <tbody>
-            <tr><td>1119（窄栏）</td><td class="mono">613.0</td><td class="mono">159.4</td><td class="mono">197.6</td></tr>
-            <tr class="hl"><td>1120（标准栏）</td><td class="mono">570.0</td><td class="mono">148.2</td><td class="mono">165.8</td></tr>
+            <tr><td>1119（窄栏）</td><td class="mono">615.0</td><td class="mono">158</td><td class="mono">199</td></tr>
+            <tr class="hl"><td>1120（标准栏）</td><td class="mono">572.0</td><td class="mono">146</td><td class="mono">168</td></tr>
           </tbody>
         </table>
         <ul class="notes">
-          <li>窗口加宽 1 DIP，左右栏各加宽 20 / 24，卡片内容宽 −43，地址列回缩 31.8 DIP。</li>
-          <li>1120 档地址列 165.8 DIP 低于 PRD 自称的"最小 179"（口径差见 UI-SPEC §3 C-12 / Q-0）；不修，需截图备案。</li>
+          <li>窗口加宽 1 DIP，左右栏各加宽 20 / 24，卡片外宽 615 → 572，地址列 199 → 168（−31 DIP）。</li>
+          <li>1120 档地址列 168 与 1.0.5 持平；显示档最小 165 出现在 inner = 534（约 1080 窗口），符合修订 01 的「显示即 ≥165」。</li>
         </ul>
       </div>
     </div>
@@ -1006,18 +1010,19 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
   "use strict";
   const root = document.documentElement;
 
-  // ---------- 列宽模型：与 UI-SPEC §4.1 完全一致 ----------
+  // ---------- 列宽模型：与 PRD 修订 01（P-01）一致 ----------
   const PAD_X = 16, UPDATED = 88, ACTIONS = 136, FIXED = UPDATED + ACTIONS;
+  const NEED_URL_OUTER = 568;                 // 卡片外宽 < 568 → 隐藏地址列（等价 inner < 534）
   function metrics(W){
     const std = W >= 1120;
     const left = std ? 216 : 196, right = std ? 300 : 276;
-    const central = W - left - right;
-    const inner = central - PAD_X * 2 - 2;      // 卡片内容宽（= PRD §3.4 的 inner）
-    const cols = inner - PAD_X * 2;             // 四列可分配（扣行内左右 16）
-    const hide = inner < 544;
-    const name = hide ? Math.max(cols - FIXED, 120) : Math.min(Math.max(inner * 0.26, 140), 220);
-    const url = hide ? 0 : cols - name - FIXED;
-    return {W, left, right, central, inner, cols, hide, name, url, textBudget: Math.max(url - 40, 0)};
+    const outer = W - left - right - PAD_X * 2;  // 卡片外宽（ui.available_width()）
+    const inner = outer - 34;                    // 四列可分配 = 外宽 − 描边 2 − 行内边距 32
+    const hide = outer < NEED_URL_OUTER;
+    const name = hide ? Math.max(inner - FIXED, 120)
+                      : Math.min(Math.max(Math.round(inner * 0.272), 140), 220);
+    const url = hide ? 0 : inner - name - FIXED;
+    return {W, left, right, outer, inner, hide, name, url, textBudget: Math.max(url - 40, 0)};
   }
 
   // ---------- 文本测量：与渲染同字体 ----------
@@ -1067,8 +1072,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
   // ---------- 顶部窗口宽切换 ----------
   const m = metrics(1280);
   const fields = {
+    outer: document.getElementById('m-outer'),
     inner: document.getElementById('m-inner'),
-    cols: document.getElementById('m-cols'),
     name: document.getElementById('m-name'),
     url: document.getElementById('m-url'),
     tb: document.getElementById('m-tb'),
@@ -1094,20 +1099,20 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
     fields.win.querySelectorAll('.thead .h').forEach((h, i) => { if (i === 1) h.style.display = v.hide ? 'none' : ''; });
     fields.win.querySelectorAll('.annline .seg').forEach((s, i) => { if (i === 1) s.style.display = v.hide ? 'none' : ''; });
 
+    fields.outer.textContent = v.outer.toFixed(1);
     fields.inner.textContent = v.inner.toFixed(1);
-    if (fields.cols) fields.cols.textContent = v.cols.toFixed(1);
-    fields.name.textContent = v.name.toFixed(1);
-    fields.url.textContent = v.hide ? '隐藏' : v.url.toFixed(1);
-    fields.tb.textContent = v.hide ? '—' : v.textBudget.toFixed(1);
+    fields.name.textContent = v.name.toFixed(0);
+    fields.url.textContent = v.hide ? '隐藏' : v.url.toFixed(0);
+    fields.tb.textContent = v.hide ? '—' : v.textBudget.toFixed(0);
     fields.state.textContent = v.hide ? '窄栏：地址列隐藏' : '四列显示';
     fields.state.style.color = v.hide ? '#8A5300' : 'var(--brand-600)';
-    if (fields.aName) fields.aName.textContent = v.name.toFixed(1);
-    if (fields.aUrl) fields.aUrl.textContent = v.hide ? '隐藏' : v.url.toFixed(1);
-    if (fields.aTb) fields.aTb.textContent = v.hide ? '—' : v.textBudget.toFixed(1);
-    fields.note.textContent = W + '×800 · 100% 缩放 · 卡片内容宽 ' + v.inner.toFixed(1) +
-      ' / 四列可分配 ' + v.cols.toFixed(1) +
-      ' → 账号 ' + v.name.toFixed(1) + ' / 地址 ' + (v.hide ? '隐藏' : v.url.toFixed(1)) +
-      ' / 更新 88 / 操作 136' + (v.hide ? '（合计 ' + (v.name + FIXED).toFixed(1) + '）' : '（合计 ' + v.cols.toFixed(1) + '）');
+    if (fields.aName) fields.aName.textContent = v.name.toFixed(0);
+    if (fields.aUrl) fields.aUrl.textContent = v.hide ? '隐藏' : v.url.toFixed(0);
+    if (fields.aTb) fields.aTb.textContent = v.hide ? '—' : v.textBudget.toFixed(0);
+    fields.note.textContent = W + '×800 · 100% 缩放 · 卡片外宽 ' + v.outer.toFixed(1) +
+      ' / inner ' + v.inner.toFixed(1) +
+      ' → 账号 ' + v.name.toFixed(0) + ' / 地址 ' + (v.hide ? '隐藏' : v.url.toFixed(0)) +
+      ' / 更新 88 / 操作 136（合计 ' + (v.hide ? (v.name + FIXED).toFixed(0) : v.inner.toFixed(0)) + '）';
 
     layoutAddressCells();
     fit();
@@ -1150,16 +1155,16 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
 
   // ---------- 速查表 ----------
   const tb = document.querySelector('#specTable tbody');
-  [960,1040,1060,1120,1200,1280,1440,1920].forEach(W => {
+  [960,1040,1060,1080,1100,1120,1200,1280,1440,1920].forEach(W => {
     const v = metrics(W);
     const tr = document.createElement('tr');
     if (W === 1280) tr.className = 'hl';
     tr.innerHTML = '<td>' + W + (W === 1280 ? '（默认）' : '') + '</td>' +
-      '<td class="mono">' + v.inner.toFixed(1) + '</td>' +
-      '<td class="mono">' + v.cols.toFixed(1) + '</td>' +
-      '<td class="mono">' + v.name.toFixed(1) + '</td>' +
-      '<td class="mono">' + (v.hide ? '隐藏' : v.url.toFixed(1)) + '</td>' +
-      '<td class="mono">' + (v.hide ? '—' : v.textBudget.toFixed(1)) + '</td>' +
+      '<td class="mono">' + v.outer.toFixed(0) + '</td>' +
+      '<td class="mono">' + v.inner.toFixed(0) + '</td>' +
+      '<td class="mono">' + v.name.toFixed(0) + '</td>' +
+      '<td class="mono">' + (v.hide ? '隐藏' : v.url.toFixed(0)) + '</td>' +
+      '<td class="mono">' + (v.hide ? '—' : v.textBudget.toFixed(0)) + '</td>' +
       '<td class="mono">88</td><td class="mono">136</td>';
     tb.appendChild(tr);
   });
