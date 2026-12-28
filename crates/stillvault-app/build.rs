@@ -1,14 +1,23 @@
 //! 1.0.4：把多尺寸 .ico 作为 Windows exe 资源链接进二进制。
 //!
-//! 交叉编译（x86_64-pc-windows-gnu）时调用 mingw 的 windres 生成 .o，再通过
-//! `cargo:rustc-link-arg` 参与链接；非 Windows 目标直接跳过。
-//! 资源 ID 固定为 1（`IDI_ICON1`），托盘代码用 `LoadIconW(hinstance, 1)` 读取。
+//! 资源定义在 `assets/stillvault.rc`，资源 ID 固定为 1（`IDI_ICON1`），
+//! 托盘代码用 `LoadIconW(hinstance, 1)` 读取。
+//!
+//! 两条链路（均不引入运行时依赖，只影响链接期）：
+//! - `*-windows-gnu`：调 mingw 的 windres 现场把 `.rc` 编成 `.o`；
+//! - `*-windows-msvc`（= CI 与官方产物）：直接链接仓库内预生成的
+//!   `assets/stillvault.res`（COFF 资源，lld-link 原生接受），
+//!   因此不需要构建机上存在 `rc.exe`，也不再出现「msvc 产物无图标」（QA-1605）。
+//!
+//! 非 Windows 目标直接跳过。
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=assets/stillvault.ico");
+    println!("cargo:rerun-if-changed=assets/stillvault.rc");
+    println!("cargo:rerun-if-changed=assets/stillvault.res");
     println!("cargo:rerun-if-changed=assets/icon-256.png");
     println!("cargo:rerun-if-changed=build.rs");
 
@@ -16,18 +25,27 @@ fn main() {
     if !target.contains("windows") {
         return;
     }
-    // 仅处理 gnu 目标；msvc 需要 rc.exe，本项目不发 msvc 产物。
-    if !target.contains("gnu") {
-        return;
-    }
 
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     // 图标放在仓库根目录 assets/ 下，与设计稿、安装包脚本共用同一份文件。
-    let icon = manifest
-        .join("..")
-        .join("..")
-        .join("assets")
-        .join("stillvault.ico");
+    let assets = manifest.join("..").join("..").join("assets");
+
+    if target.contains("msvc") {
+        // QA-1605：msvc 曾因「需要 rc.exe」被整体跳过，CI 产物因此没有图标。
+        // 改为链接仓库内预生成的 .res：产物确定性、不需要构建机装 SDK 工具，
+        // 也不会给运行期引入任何依赖。
+        let res = assets.join("stillvault.res");
+        if res.is_file() {
+            println!("cargo:rustc-link-arg={}", res.display());
+        } else {
+            println!(
+                "cargo:warning=未找到 assets/stillvault.res，exe 将没有图标资源（用 `zig rc /fo assets/stillvault.res assets/stillvault.rc` 重新生成）"
+            );
+        }
+        return;
+    }
+
+    let icon = assets.join("stillvault.ico");
     if !icon.is_file() {
         println!("cargo:warning=未找到 assets/stillvault.ico，exe 将没有图标资源");
         return;

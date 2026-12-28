@@ -1,0 +1,5 @@
+// StillVault 应用图标资源定义（Windows）。
+// 资源 ID 固定为 1（IDI_ICON1），托盘代码用 LoadIconW(hinstance, 1) 读取。
+// 该文件可用任意 Windows 资源编译器编译（rc.exe / windres / zig rc），
+// 产物 assets/stillvault.res 已随仓库提交，供 msvc 目标直接链接（见 build.rs）。
+1 ICON "stillvault.ico"

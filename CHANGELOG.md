@@ -33,6 +33,10 @@
 
 - 1.0.4 引入的地址复制按钮「贴列右缘」布局：短地址时按钮与文字相距过远、归属不清。
 - 窄窗口下表头与数据行的地址列坐标依赖固定 168，窗口变宽后地址显示不足。
+- 发布链路：`build.rs` 此前对 `*-windows-msvc` 目标直接跳过图标资源，导致 CI 产出的 exe 与
+  安装包没有应用图标（托盘 `LoadIconW(hinstance, 1)` 取不到）。现新增 `assets/stillvault.rc`
+  作为资源定义源，并提交预生成的 `assets/stillvault.res`，msvc 目标直接以 `-C link-arg` 链接
+  （gnu 目标仍走 windres），两条链路都带图标且不引入任何运行时依赖。
 
 ### 未改变（回归项）
 
