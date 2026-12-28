@@ -2,6 +2,12 @@
 linker = "x86_64-w64-mingw32-gcc"
 ar = "x86_64-w64-mingw32-ar"
 
+[target.x86_64-pc-windows-msvc]
+# QA-1701：静态链接 CRT（等价 cl.exe /MT）。
+# 免安装包只有一个 exe，若动态链接 CRT 则在未装 VC++ 运行库的干净 Windows 上会因
+# 缺少 VCRUNTIME140.dll 启动失败；静态 CRT 让产物零外部依赖，代价是体积略增。
+rustflags = ["-C", "target-feature=+crt-static"]
+
 [build]
 # 离线构建时可将依赖预先 vendor，详见 README「可复现构建」。
 rustflags = []

@@ -37,6 +37,12 @@
   安装包没有应用图标（托盘 `LoadIconW(hinstance, 1)` 取不到）。现新增 `assets/stillvault.rc`
   作为资源定义源，并提交预生成的 `assets/stillvault.res`，msvc 目标直接以 `-C link-arg` 链接
   （gnu 目标仍走 windres），两条链路都带图标且不引入任何运行时依赖。
+- 发布链路：Windows 产物改为**静态链接 CRT**（`.cargo/config.toml` 对 msvc 目标加
+  `target-feature=+crt-static`）。此前免安装包只有一个 exe 却依赖 `VCRUNTIME140.dll`，
+  在未安装 VC++ 运行库的干净 Windows 上可能启动失败；现在导入表只剩系统 DLL。
+- CI：冒烟测试改用独立 `--target-dir target-smoke`，避免带 `--features console` 的构建覆盖
+  `target/release/stillvault.exe` 后被打进便携包/安装包（表现为双击弹黑框）；并在打包前用
+  PE 头断言发布 exe 的子系统为 2（GUI），不满足即让任务失败。
 
 ### 未改变（回归项）
 

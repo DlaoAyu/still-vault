@@ -40,10 +40,14 @@ jobs:
         shell: bash
         # 无头 Windows runner 可能没有可用的 OpenGL 上下文，失败不阻塞产物上传；
         # 实机冒烟以本地 Windows 验证为准（见 docs/05-build-report.md）。
+        #
+        # QA-1702：冒烟会带 `--features console` 覆盖 target/release/stillvault.exe，
+        # 若与发布构建共用 target 目录，后续打包就会把**带控制台**的 exe 打进产物。
+        # 这里改用独立 target 目录，保证发布产物永远是上面那次非 console 构建的结果。
         continue-on-error: true
         run: |
-          cargo build --release --locked --features console -p stillvault-app
-          ./target/release/stillvault.exe --smoke --hold-secs 3
+          cargo build --release --locked --features console --target-dir target-smoke -p stillvault-app
+          ./target-smoke/release/stillvault.exe --smoke --hold-secs 3
 
       - name: 读取并校验版本号（唯一来源：Cargo.toml）
         shell: pwsh
@@ -53,6 +57,24 @@ jobs:
           if ($v -ne "1.0.6") { Write-Warning "版本号为 $v（预期 1.0.6，发版前请确认）" }
           "STILLVAULT_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "构建版本：$v"
+
+      - name: 断言发布 exe 为 GUI 子系统（QA-1702）
+        shell: pwsh
+        # 带 console 特性的构建会把子系统改成 3（CUI），一旦覆盖 target/release 就会
+        # 让安装后双击弹黑框。发布前用 PE 头硬断言 subsystem == 2。
+        run: |
+          $exe = "target/release/stillvault.exe"
+          if (-not (Test-Path $exe)) { throw "未找到 $exe" }
+          $b = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) { throw "不是 PE 文件：$exe" }
+          $pe = [BitConverter]::ToInt32($b, 0x3C)
+          if ([System.Text.Encoding]::ASCII.GetString($b, $pe, 4) -ne "PE`0`0") { throw "PE 头无效：$exe" }
+          $subsystem = [BitConverter]::ToUInt16($b, $pe + 24 + 68)
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "stillvault.exe subsystem=$subsystem size=$($b.Length) sha256=$sha"
+          if ($subsystem -ne 2) {
+            throw "发布 exe 不是 GUI 子系统（subsystem=$subsystem，预期 2）：冒烟构建是否覆盖了 target/release？"
+          }
 
       - name: 打包便携版
         shell: pwsh
