@@ -2,13 +2,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 被测版本 | 1.0.6（首轮 `ebdb5a3`；**复测 `c4c3c48`**，见第 8 章），分支 `trae/agent-74e75b23e9301ec2` |
+| 被测版本 | 1.0.6（首轮 `ebdb5a3` → 复测 `c4c3c48` → **最终复测 `8648840`**，见第 8、9 章），分支 `trae/agent-74e75b23e9301ec2` |
 | 基线 | v1.0.5（`main` / `tag v1.0.5` = `b8648b4`） |
 | 交付物 | `/home/trae/stillvault-1.0.6/repo-src/still-vault-v1.0.6.bundle` |
 | 测试性质 | 独立测试（测试人员自行设计用例，未修改任何被测代码） |
 | 测试日期 | 2026-12-28 |
 | 测试环境 | Linux x86_64（Debian 13 / trixie）、X11 `:99`（1364×1024）、Rust stable、cargo 离线模式 |
-| 结论 | **可以发布（附条件）**：功能与回归无阻塞缺陷；1 项 Low 级列宽口径偏差、1 项 Low 级交付包装问题、1 项文档自述与实测不符；Windows 侧 8 项须在真机补验后才能放行安装包。**复测后（`c4c3c48`）：5 项原问题全部闭环，新增 2 项发布链路问题（QA-1701 CRT 依赖 / QA-1702 CI 打包 console 构建），最终判定与放行条件见第 8 章** |
+| 结论 | **可以发布**（最终复测 `8648840`：QA-1601～1605、QA-1701～1703 共 8 项全部闭环；169 项测试全绿；msvc 产物静态 CRT 零外部依赖、GUI 子系统、图标 7/7、安装包 1.0.6.0）。**剩余事项仅为 Windows 真机 5 项验证**，详见第 9 章 |
 
 ---
 
@@ -364,7 +364,7 @@ Linux/X11 下无 GPU（软件光栅），且屏幕仅 1364×1024，故以下项�
 - 影响：后续复核会再次出现口径不一致（正是 QA-1603 的同类问题）。
 - 建议：把 §1.1 该格改为「169 passed / 净新增 31」并注明 3 条来自 QA-1605。
 
-## 8.8 Bug 清单状态汇总（截至 `c4c3c48`）
+## 8.8 Bug 清单状态汇总（截至 `c4c3c48`；最终状态见 §9.6）
 
 | 编号 | 级别 | 首轮状态 | 复测状态 | 备注 |
 | --- | --- | --- | --- | --- |
@@ -399,3 +399,136 @@ Linux/X11 下无 GPU（软件光栅），且屏幕仅 1364×1024，故以下项�
 | PE 解析 | `pefile` 输出（subsystem=2、RT_ICON 7、GROUP_ICON id=1 images=7、Setup 1.0.6.0） |
 | 校验和 | `sha256sum -c SHA256SUMS-Windows.txt` → 3/3 OK；`unzip -t` → CRC OK |
 | 文档比对 | `diff -q` 仓库副本 vs 交付目录（PRD / UI-SPEC 均一致） |
+
+---
+
+# 9. 最终复测（提交 `8648840`）
+
+| 项 | 值 |
+| --- | --- |
+| 复测对象 | `8648840ca4bea5f393a6a4d92ceda7b79b540991`（`trae/agent-74e75b23e9301ec2`） |
+| 工作区 | `/home/trae/qa-final/repo`（**再次从 bundle 空目录 clone**） |
+| Windows 产物 | `/home/trae/stillvault-1.0.6/release/`（exe 3,958,784 B / zip 2,107,145 B / setup 1,895,239 B） |
+| 复测日期 | 2026-12-28 |
+| 结论 | **QA-1701/1702/1703 全部闭环，无新增缺陷；可发布（附条件：仅剩 Windows 真机验证）** |
+
+## 9.1 改动范围
+
+`git diff c4c3c48..8648840`：**3 个文件**，无生产代码改动。
+
+| 文件 | 性质 | 内容 |
+| --- | --- | --- |
+| `.cargo/config.toml` | 构建配置 | 新增 `[target.x86_64-pc-windows-msvc] rustflags = ["-C","target-feature=+crt-static"]`（仅影响 msvc 目标） |
+| `.github/workflows/windows.yml` | CI | 冒烟改 `--target-dir target-smoke`；新增「断言发布 exe 为 GUI 子系统」步骤 |
+| `CHANGELOG.md` | 文档 | 记录静态 CRT 与 CI 冒烟隔离 |
+
+因无 `src/` 改动，R1–R4 的功能行为与第 3/8 章结论完全一致（本轮 GUI 抽样亦复现同样的数值，见 §9.4）。
+
+## 9.2 QA-1701～1703 闭环核验
+
+### QA-1701 免安装包 CRT 依赖 —— **已闭环**
+
+| 检查 | 期望 | 实测（pefile 独立解析） | 结果 |
+| --- | --- | --- | --- |
+| CRT 相关导入 | 无 `VCRUNTIME140(.dll/_1)`、`MSVCP140`、`api-ms-win-crt-*` | 导入 15 项：`advapi32 / api-ms-win-core-synch-l1-2-0 / bcrypt / bcryptprimitives / dwmapi / gdi32 / imm32 / kernel32 / ntdll / ole32 / opengl32 / shell32 / shlwapi / user32 / uxtheme`；**CRT 类命中 0** | 通过 |
+| 位数/机器/子系统 | PE32+ / 0x8664 / 2(GUI) | `magic=0x20b`、`machine=0x8664`、`subsystem=2` | 通过 |
+| 图标资源 | 7 尺寸、ID=1 | `RT_ICON` 7 条；`GROUP_ICON` id=1、`images=7`（`.rsrc` 30,720 B） | 通过 |
+| 安装包版本 | 1.0.6.0 | `VS_FIXEDFILEINFO` 与字符串表均 `FileVersion=1.0.6.0 / ProductVersion=1.0.6.0`，ProductName「静匣 StillVault」 | 通过 |
+| 安装包依赖 | 仅系统 DLL | 导入 7 项（`ADVAPI32/COMCTL32/GDI32/KERNEL32/SHELL32/USER32/ole32`） | 通过 |
+| portable zip | 单文件 + CRC + 哈希一致 | 1 个文件 `stillvault.exe`（3,958,784 B）；`unzip -t` CRC OK；zip 内 exe 与独立 exe SHA256 同为 `b9109c65…da983` | 通过 |
+| `SHA256SUMS-Windows.txt` | 3/3 匹配 | `sha256sum -c` 全部 OK | 通过 |
+
+> 说明：`api-ms-win-core-synch-l1-2-0.dll` 属 Windows API Set（系统组件），不是 UCRT/CRT，符合「仅系统 DLL」口径。
+
+### QA-1702 CI 打包 console 构建 —— **已闭环**
+
+| 检查 | 期望 | 实测 | 结果 |
+| --- | --- | --- | --- |
+| 冒烟是否独立 target 目录 | 是 | `cargo build --release --locked --features console --target-dir target-smoke -p stillvault-app`，并运行 `./target-smoke/release/stillvault.exe` | 通过 |
+| 打包前是否有 GUI 子系统断言 | 是，且在打包之前 | 步骤 7「断言发布 exe 为 GUI 子系统（QA-1702）」→ 步骤 8「打包便携版」→ 9 NSIS → 10 校验齐全 | 通过 |
+| 断言实现是否正确 | 读 PE 头并判 subsystem==2，不等即失败 | 校验 `MZ`、`PE\0\0`，`[BitConverter]::ToUInt16($b, $pe + 24 + 68)`（PE32+ 子系统偏移正确），并打印 size/sha256；`$subsystem -ne 2` 时 `throw` | 通过 |
+| workflow YAML 是否可解析 | 是 | `yaml.safe_load` 成功，`jobs.build.steps` 共 12 步，顺序如上 | 通过 |
+| 版本号是否单源 | 是，且为 1.0.6 | `Cargo.toml` `[workspace.package] version = "1.0.6"` → 步骤 6 读入 `GITHUB_ENV` → 打包（8）/NSIS（9）/产物校验（10）均用 `$env:STILLVAULT_VERSION` | 通过 |
+| 产物名 | 1.0.6 | `StillVault-1.0.6-x64-portable.zip`、`StillVault-Setup-1.0.6-x64.exe`（与 `installer/stillvault.nsi` 的 `$VERSION` 插值一致） | 通过 |
+
+> 遗留观察（不影响结论）：步骤 6 仍硬编码「预期 1.0.6」并只 `Write-Warning`；若发布流程用 tag 触发，建议改为与 tag 比对。另 `.cargo/config.toml` 的 target rustflags 会被环境变量 `RUSTFLAGS` 覆盖，若将来 CI 注入 RUSTFLAGS 需同时带上 `+crt-static`。
+
+### QA-1703 IMPLEMENTATION 计数 —— **已闭环**
+
+| 检查 | 实测 | 结果 |
+| --- | --- | --- |
+| §1.1 表格 | 已改为「169 passed / 净新增 31，见 §4」（QA-1703 行亦记录此次修正） | 通过 |
+| §4 | 「169 passed / 0 failed」+「净新增 31（169−138）」+ 分项 app 70 / 集成 3 / core 90 / pipeline 6 | 通过 |
+| 残留「166 / 28」 | 全文仅剩 §4 末尾一句**有意保留的历史更正说明**（「上一版说明自述新增 28 条时实际只有 25 条」），非口径残留 | 通过 |
+
+## 9.3 全量回归
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 测试 | `cargo test --offline --workspace` | **169 passed / 0 failed**（70 + 3 + 90 + 6），与 IMPLEMENTATION 一致 |
+| clippy | `cargo clippy --offline --workspace --all-targets` | 0 error；app bin 69 warning（与上轮同量） |
+| 格式 | `rustfmt --check`（build.rs / workspace.rs / tests） | 退出码 0 |
+| 构建 | `cargo build --offline --release -p stillvault-app` | 成功；Linux 二进制 **5,491,800 B**，与 `c4c3c48` 完全相同（证明 msvc 专属配置未影响其他目标） |
+
+## 9.4 GUI 抽样复测（Linux）
+
+| 用例 | 期望（修订 02） | 实测 | 结果 |
+| --- | --- | --- | --- |
+| 1280 无滚动条 | 190 / 284 | 190 / 284（inner 699，合计一致） | 通过 |
+| 1280 有滚动条（2000 账号） | 186 / 275 | 186 / 274（地址列文本起点 436 → 更新列 710，地址列差 1 为字形 bearing） | 通过 |
+| 地址复制按钮贴合 | 文本 advance 右缘 + 6，28×28 | 悬停高亮 575–602（28×28），间隔 6 | 通过 |
+| 环境折叠 | 收起、其余环境不受影响、账号数保留 | 生产库-001 收起（›），仍显示「20 个账号」与 chip，生产库-002 正常展开 | 通过 |
+
+## 9.5 静态 CRT 的副作用评估（本轮唯一构建行为变化）
+
+| 维度 | 评估 | 结论 |
+| --- | --- | --- |
+| 运行时依赖 | 导入表 CRT 类清零，仅系统 DLL；安装包本身也只依赖系统 DLL | 收益（消除干净机启动失败） |
+| 体积 | exe 3,806,720 → 3,958,784 B（**+152,064 B / +4.0%**）；对比 **1.0.5 基线 3,975,168 B 反而 −16,384 B**；安装包 1,895,239 B vs 1.0.5 的 1,880,943 B = **+14,296 B（+0.76%）≤40 KB** | 满足 PRD AC-NF-03（exe ≤+60 KB、安装包 ≤+40 KB、≤15 MB） |
+| 其他目标 | `.cargo/config.toml` 配置按三元组限定；Linux 二进制与上轮逐字节同尺寸，gnu 链路未受影响 | 无回归 |
+| 潜在坑 | ① 环境变量 `RUSTFLAGS` 会覆盖 config 中的 rustflags（需同步带 `+crt-static`）；② 静态 CRT + LTO 已在本产物正常链接，未见符号冲突 | 观察项，不阻塞 |
+| 功能 | 无 `src/` 改动，GUI 抽样与上轮一致 | 无回归 |
+
+## 9.6 Bug 清单最终状态（截至 `8648840`）
+
+| 编号 | 级别 | 状态 | 闭环依据 |
+| --- | --- | --- | --- |
+| QA-1601 | Low | **关闭** | 修订 02 双态口径 + 3 条单测 + GUI 两态实测吻合（§8.2、§9.4） |
+| QA-1602 | Low | **关闭** | 两次空目录 clone 成功（§8.2、§9.1 工作区） |
+| QA-1603 | Low | **关闭** | IMPLEMENTATION 169/31、147/171 更正（§9.2） |
+| QA-1604 | Low | **关闭** | NSIS 硬失败 + 产物齐全性断言 + 上传 error（§8.2） |
+| QA-1605 | Low | **关闭** | `.rsrc` 7/7 + ID=1 + 3 条守卫测试 + 产物核验（§9.2） |
+| QA-1701 | Medium | **关闭** | 导入表 CRT 类清零、仅系统 DLL（§9.2） |
+| QA-1702 | Medium | **关闭** | 冒烟 `target-smoke` + 打包前 subsystem==2 断言 + YAML 可解析（§9.2） |
+| QA-1703 | Very Low | **关闭** | §1.1 已同步 169/31（§9.2） |
+| — | — | 观察项（不计缺陷） | ① CI 版本校验硬编码 1.0.6（仅告警）；② `RUSTFLAGS` 可覆盖 crt-static；③ 安装包内载荷无 7z 未能逐字节解包；④ exe 无 `RT_VERSION`（文件属性不显示版本，关于页正常） |
+
+## 9.7 最终结论
+
+**可以发布。** 剩余条件仅为 Windows 真机验证，不再有代码/构建/打包层面的阻塞项。
+
+- **功能与验收**：R1–R4 全部通过；169 条自动化测试 0 失败；clippy / 格式 / 构建无回归；两态列宽、复制按钮贴合、折叠行为在最终产物对应的源码上复核一致。
+- **发布链路**：官方 msvc 产物已静态链接 CRT（零外部依赖）、图标 7/7、GUI 子系统、安装包版本 1.0.6.0、zip 单文件且哈希一致、校验和可验证；CI 已具备「冒烟不污染发布产物 + 打包前子系统硬断言 + 产物齐全性校验 + 版本单源」四道闸门。
+- **体积**：exe 3,958,784 B、安装包 1,895,239 B，均在 PRD AC-NF-03 预算内（相对 1.0.5 的增量分别为 −16,384 B 与 +14,296 B）。
+
+**发布前仍需在 Windows 真机完成（本环境无法验证，如实保留）**：
+
+1. 实际安装 / 卸载、开始菜单与快捷方式、`Programs and Features` 卸载项；
+2. 125% / 150% DPI 下的列宽（190/284 两态）与文本截断；
+3. 托盘图标实跑（`LoadIconW(hinstance, 1)`）、单实例、剪贴板 20 秒自动清除、会话锁定后的折叠/锁库复位；
+4. **干净 Windows（无 VC++ 运行库）启动免安装包** —— 导入表已证明不需要 CRT DLL，仍需实机确认；
+5. 安装包内载荷（应为 GUI 构建）解包核对：受工具限制未能逐字节验证，建议真机安装后检查 exe 子系统与图标。
+
+在上述 5 项通过后即可打 `v1.0.6` tag 并发布；若时间受限，可先以「Linux 全量 + Windows 静态核验」口径发布，并在发布说明中标注真机验证进度。
+
+## 9.8 最终复测证据
+
+| 类型 | 路径 / 命令 |
+| --- | --- |
+| 空目录 clone | `/home/trae/qa-final/repo`（`git clone <bundle> repo` 成功，`HEAD=8648840`） |
+| 改动范围 | `git diff c4c3c48..8648840`（3 文件） |
+| 测试/构建 | §9.3 命令回放（169 passed / clippy 0 error / 5,491,800 B） |
+| PE 解析 | `pefile`：exe `subsystem=2`、导入 15 项无 CRT、`RT_ICON 7`、`GROUP_ICON id=1 images=7`；setup `1.0.6.0`、导入 7 项系统 DLL |
+| 校验和 | `sha256sum -c SHA256SUMS-Windows.txt` → 3/3 OK；`unzip -t` → CRC OK；zip 内 exe 哈希 == 独立 exe |
+| YAML | `yaml.safe_load` 成功，12 步顺序正确（冒烟 5 → 断言 7 → 打包 8） |
+| GUI 截图 | `/home/trae/qa-final/shots/{nobar,withbar,r2,r4}.png` |
