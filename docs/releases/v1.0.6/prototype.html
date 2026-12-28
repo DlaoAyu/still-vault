@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>静匣 StillVault v1.0.6 · UI 原型（R1–R4）</title>
+<style>
+:root{
+  /* ===== 令牌：与 crates/stillvault-app/src/theme.rs 一一对应 ===== */
+  --brand-800:#0A3E39; --brand-700:#0C4A44; --brand-600:#11564F;
+  --brand-500:#166A61; --brand-400:#2A8579; --brand-100:#D3E7E3; --brand-050:#E9F3F1;
+  --surface-1:#FFFFFF; --surface-2:#F7F8F7; --surface-3:#F0F3F2;
+  --surface-sunken:#F2F4F3; --active:#E7ECEA;
+  --border-1:#E3E6E4; --border-2:#D3D8D6; --border-strong:#B9C0BD;
+  --text-1:#191C1B; --text-2:#4E5654; --text-3:#6B7471; --text-4:#69726E;
+  --danger-600:#A2231A; --danger-500:#C42B1C; --danger-050:#FCECEA; --danger-border:#EFCDC8;
+  --warn-700:#7A4A00; --warn-050:#FFF4E0; --warn-border:#F0DCB4;
+  --success-700:#0B6B43; --success-050:#E7F5EC; --success-border:#C4E4D1;
+  --info-700:#1A4E85; --info-050:#E9F1FA; --info-border:#C9DCF0;
+  --env-prod-fg:#9E2A20; --env-prod-bg:#FBEAE7; --env-prod-bd:#EFCFC9;
+  --env-test-fg:#8A5300; --env-test-bg:#FFF3DC; --env-test-bd:#F0DCB4;
+  --env-dev-fg:#1A4E85; --env-dev-bg:#E9F1FA; --env-dev-bd:#CBDDF1;
+
+  --font-sans:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,-apple-system,"Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+  --font-mono:"Cascadia Mono","Consolas",ui-monospace,SFMono-Regular,"DejaVu Sans Mono","Noto Sans Mono",monospace;
+
+  --row-h:52px; --ghead-h:44px; --pad-x:16px;
+  --c-name:190px; --c-url:284px; --c-upd:88px; --c-act:136px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:#EEF1F0; color:var(--text-1); font-family:var(--font-sans);
+  font-size:13px; line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{margin:0;font-weight:600}
+code,.mono{font-family:var(--font-mono)}
+
+/* ===== 文档外壳 ===== */
+.doc{max-width:1200px;margin:0 auto;padding:28px 24px 80px}
+.doc-head{margin-bottom:22px}
+.doc-head h1{font-size:22px;letter-spacing:.2px}
+.doc-head .sub{color:var(--text-3);font-size:12px;margin-top:6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--text-2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+.toolbar{
+  position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 12px;margin:0 0 22px;background:rgba(255,255,255,.92);
+  backdrop-filter:blur(6px);border:1px solid var(--border-1);border-radius:10px;
+  box-shadow:0 2px 8px rgba(17,28,25,.05);
+}
+.toolbar .grp{display:flex;align-items:center;gap:6px}
+.toolbar .lbl{font-size:11px;color:var(--text-3);margin-right:2px}
+.toolbar .sep{width:1px;height:20px;background:var(--border-1)}
+.btn{
+  height:26px;padding:0 10px;font:inherit;font-size:12px;border-radius:4px;cursor:pointer;
+  background:var(--surface-1);border:1px solid var(--border-2);color:var(--text-1);
+}
+.btn:hover{background:var(--surface-3)}
+.btn.on{background:var(--brand-600);border-color:var(--brand-600);color:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text-2)}
+.btn.ghost:hover{background:var(--surface-3)}
+
+section{margin:0 0 46px;scroll-margin-top:70px}
+.sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;border-bottom:1px solid var(--border-1);padding-bottom:8px}
+.sec-head h2{font-size:15px}
+.sec-head .no{font:600 11px/1 var(--font-mono);color:#fff;background:var(--brand-600);border-radius:3px;padding:3px 5px}
+.sec-head .cap{font-size:12px;color:var(--text-3);margin-left:auto}
+
+.stage{background:#E7EBEA;border:1px solid var(--border-1);border-radius:10px;padding:16px;overflow:hidden}
+.stage-note{font-size:11px;color:var(--text-3);margin:8px 2px 0}
+
+/* ===== 应用窗口 ===== */
+.win{
+  position:relative;background:var(--surface-1);border:1px solid var(--border-strong);
+  border-radius:10px;overflow:hidden;box-shadow:0 18px 44px rgba(15,28,25,.18);
+  margin:0 auto;transform-origin:top left;
+}
+.titlebar{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--surface-2);border-bottom:1px solid var(--border-1)}
+.brandmark{width:22px;height:22px;border-radius:6px;background:var(--brand-600);display:grid;place-items:center;color:#fff}
+.titlebar .name{font-weight:600;font-size:12px}
+.titlebar .vault{font-size:12px;color:var(--text-2)}
+.titlebar .stat{font-size:11px;color:var(--success-700)}
+.titlebar .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.offline{display:inline-flex;align-items:center;gap:5px;background:var(--brand-050);border:1px solid var(--brand-100);color:var(--brand-700);border-radius:999px;padding:2px 8px;font-size:11px}
+
+.cmdbar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border-1)}
+.search{flex:0 0 260px;height:30px;border:1px solid var(--border-2);border-radius:4px;display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--text-4);font-size:12px;background:#fff}
+.search .kbd{margin-left:auto;font:11px var(--font-mono);color:var(--text-4);border:1px solid var(--border-1);border-radius:3px;padding:0 4px}
+
+.main{display:flex;min-height:520px;align-items:stretch}
+.pane-left{flex:0 0 var(--left-w,216px);background:var(--surface-2);border-right:1px solid var(--border-1)}
+.pane-mid{flex:1 1 auto;min-width:0;background:#fff;padding:0 var(--pad-x)}
+.pane-right{flex:0 0 var(--right-w,300px);background:#FCFDFC;border-left:1px solid var(--border-1)}
+
+.pane-hd{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:600;border-bottom:1px solid var(--border-1)}
+.badge{min-width:20px;height:18px;border-radius:9px;border:1px solid var(--border-1);background:#fff;color:var(--text-2);font-size:11px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.sysrow{height:51px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid transparent}
+.sysrow.sel{background:#EAF2F0;box-shadow:inset 3px 0 0 var(--brand-600)}
+.sysic{width:26px;height:26px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;color:var(--text-2)}
+.sysrow.sel .sysic{background:var(--brand-050);color:var(--brand-600)}
+.sysrow .t{font-size:13px;font-weight:600}
+.sysrow .s{font-size:11px;color:var(--text-3)}
+.sysrow .badge{margin-left:auto}
+
+.mid-hd{height:78px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--border-1)}
+.mid-hd .t{font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.mid-hd .n{font-size:11px;color:var(--text-3);margin-top:2px}
+.mid-hd .acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:4px;border:1px solid;font-size:11px;white-space:nowrap}
+.chip.p{color:var(--env-prod-fg);background:var(--env-prod-bg);border-color:var(--env-prod-bd)}
+.chip.t{color:var(--env-test-fg);background:var(--env-test-bg);border-color:var(--env-test-bd)}
+.chip.d{color:var(--env-dev-fg);background:var(--env-dev-bg);border-color:var(--env-dev-bd)}
+.chip.neutral{color:var(--text-2);background:var(--surface-2);border-color:var(--border-2)}
+
+.sbtn{height:26px;padding:0 10px;border:1px solid var(--border-2);background:#fff;border-radius:4px;font:inherit;font-size:12px;color:var(--text-1);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.sbtn:hover{background:var(--surface-3)}
+.ibtn{width:28px;height:28px;display:grid;place-items:center;border:0;background:transparent;border-radius:4px;color:var(--text-2);cursor:pointer;padding:0}
+.ibtn:hover{background:var(--surface-3)}
+.ibtn:disabled{opacity:.4;cursor:default}
+.ibtn.focus{outline:2px solid var(--brand-500);outline-offset:-3px;color:var(--brand-600)}
+
+.card{border:1px solid var(--border-2);border-radius:8px;background:#fff;overflow:hidden;margin-bottom:12px;container-type:inline-size}
+/* 组头内容按可用宽度渐进隐藏：与实现里 chip > 300、host > 460 的阈值同构 */
+@container (max-width: 660px){ .ghead .host,.ghead .hostcopy{display:none} }
+@container (max-width: 500px){ .ghead .chip{display:none} }
+.ghead .sbtn{white-space:nowrap}
+.ghead .host{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;max-width:220px;font-family:var(--font-mono);font-size:11px;color:var(--text-3);margin-left:8px}
+.ghead .chip,.ghead .gcount,.ghead .gright{flex:0 0 auto}
+.ghead{position:relative;height:44px;display:flex;align-items:center;padding:0 14px 0 0;background:var(--surface-2);cursor:pointer;user-select:none}
+.ghead::after{content:"";position:absolute;left:0;bottom:0;right:0;height:1px;background:var(--border-2)}
+.ghead .bar{position:absolute;left:1px;top:0;width:4px;height:44px;border-radius:8px 0 0 0}
+.ghead .chev{margin-left:13px;width:16px;height:16px;color:var(--text-3);flex:0 0 16px;transition:transform .12s ease-out}
+.ghead .chev svg{width:16px;height:16px;display:block}
+.ghead .gname{margin-left:6px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghead .gcount{font-size:11px;color:var(--text-3);margin-left:8px;white-space:nowrap}
+.ghead .gright{margin-left:auto;display:flex;align-items:center;gap:8px}
+.ghead .ghostbtn{width:28px;height:28px;display:grid;place-items:center;border:0;background:transparent;border-radius:4px;color:var(--text-2);cursor:pointer;padding:0}
+.ghead:hover:not(:has(.ghostbtn:hover)):not(:has(.sbtn:hover)){background:var(--surface-3)}
+.ghead:hover:not(:has(.ghostbtn:hover)):not(:has(.sbtn:hover)) .chev{color:var(--text-2)}
+.ghead:focus-visible{outline:2px solid var(--brand-500);outline-offset:-2px}
+.card.collapsed .ghead{border-radius:8px}
+.card.collapsed .ghead::after{background:var(--border-2)}
+.card.collapsed .gbody{display:none}
+.ghead .chev{transform:rotate(90deg)}
+.card.collapsed .chev{transform:none}
+
+.thead{height:28px;display:flex;align-items:center;background:var(--surface-2);border-bottom:1px solid var(--border-1);padding:0 var(--pad-x)}
+.thead .h{font-size:10.5px;font-weight:600;color:var(--text-3);display:flex;align-items:center}
+.row{height:52px;display:flex;align-items:center;padding:0 var(--pad-x);border-bottom:1px solid var(--border-1);position:relative}
+.row.sel{background:#EDF4F2;box-shadow:inset 3px 0 0 var(--brand-600)}
+.row:hover{background:var(--surface-2)}
+.row.sel:hover{background:#EDF4F2}
+.c-name{flex:0 0 var(--c-name);min-width:0;padding-right:8px}
+.c-name .u{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-name .r{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-url{flex:0 0 var(--c-url);position:relative;height:100%;min-width:0}
+.c-url .addr{
+  position:absolute;left:0;top:50%;transform:translateY(-50%);
+  font-family:var(--font-mono);font-size:11px;color:var(--text-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  max-width:calc(var(--c-url, 284px) - 40px);
+}
+.c-url[data-legacy] .addr{max-width:134px}
+.c-url .addr.empty{color:var(--text-3)}
+.c-url .cbtn{position:absolute;top:50%;transform:translateY(-50%);left:var(--btn-left,calc(var(--c-url) - 34px))}
+.c-upd{flex:0 0 88px;font-size:11px;color:var(--text-3)}
+.c-act{flex:0 0 136px;display:flex;align-items:center;gap:8px}
+
+.ann{font-family:var(--font-mono);font-size:10px;color:#8C5A00;background:#FFF9E6;border:1px dashed #E3C36B;border-radius:3px;padding:0 4px;white-space:nowrap}
+.annline{height:22px;display:flex;align-items:center;gap:0;padding:0 var(--pad-x);background:#FFFDF5;border-bottom:1px dashed #EADBA9;font-family:var(--font-mono);font-size:10px;color:#8C5A00}
+.annline .seg{display:flex;align-items:center;justify-content:center;border-left:1px solid #E3C36B;height:14px;position:relative;white-space:nowrap}
+.annline .seg:first-child{border-left:0}
+
+/* ===== 详情栏 ===== */
+.detail{padding:12px 16px}
+.crumb{font-size:10px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail .uname{font-size:16px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail .role{font-size:12px;color:var(--text-3)}
+.pwcard{border:1px solid var(--border-1);border-radius:8px;padding:12px;margin:12px 0}
+.pwcard .lab{font-size:10px;font-weight:600;color:var(--text-4);letter-spacing:.4px}
+.pwcard .pw{font-family:var(--font-mono);font-size:14px;margin-top:4px}
+.meter{height:4px;border-radius:2px;background:var(--surface-3);margin-top:6px;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:25%;border-radius:2px;background:var(--danger-500)}
+.prim{width:100%;height:32px;border:1px solid var(--brand-600);background:var(--brand-600);color:#fff;border-radius:4px;font:inherit;font-size:13px;cursor:pointer}
+.sec{width:100%;height:32px;border:1px solid var(--border-2);background:#fff;color:var(--text-1);border-radius:4px;font:inherit;font-size:13px;cursor:pointer;margin-top:6px}
+.sec:hover{background:var(--surface-3)}
+.sec.new{position:relative}
+.kv{display:flex;gap:8px;margin-top:8px;font-size:12px}
+.kv .k{flex:0 0 64px;color:var(--text-3);font-size:11px}
+.meta{font-size:10px;color:var(--text-4);margin-top:14px;line-height:1.7}
+
+/* ===== 标注浮层 ===== */
+body.no-ann .ann,body.no-ann .annline,body.no-ann .annbox,body.no-ann .pin{display:none!important}
+.annbox{position:absolute;border:1px dashed #C08A00;background:rgba(255,247,214,.55);pointer-events:none}
+.pin{position:absolute;font-family:var(--font-mono);font-size:10px;color:#8C5A00;background:#FFF9E6;border:1px solid #E3C36B;border-radius:3px;padding:1px 4px;white-space:nowrap;pointer-events:none}
+
+/* ===== 表格对照 ===== */
+table.spec{border-collapse:collapse;width:100%;font-size:12px;background:#fff;border:1px solid var(--border-1);border-radius:8px;overflow:hidden}
+table.spec th,table.spec td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--border-1)}
+table.spec th{background:var(--surface-2);font-size:11px;color:var(--text-3);font-weight:600}
+table.spec td:first-child,table.spec th:first-child{text-align:left}
+table.spec tr:last-child td{border-bottom:0}
+table.spec tr.hl td{background:#FFFDF2}
+table.spec .mono{font-family:var(--font-mono);font-size:11px}
+
+/* ===== 弹窗 ===== */
+.scrim{position:absolute;inset:0;background:rgba(20,30,27,.30);display:grid;place-items:center;z-index:30}
+.dlg{width:560px;background:#fff;border:1px solid var(--border-2);border-radius:12px;padding:20px;box-shadow:0 14px 40px rgba(15,28,25,.28)}
+.dlg .dhd{display:flex;align-items:flex-start}
+.dlg h3{font-size:16px}
+.dlg .src{font-size:11px;color:var(--text-3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg .hsep{height:1px;background:var(--border-1);margin:10px 0 14px}
+.envrow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-3)}
+.selectbox{height:28px;min-width:150px;border:1px solid var(--border-2);border-radius:4px;display:inline-flex;align-items:center;gap:8px;padding:0 8px;font-size:12px;color:var(--text-1);background:#fff}
+.notice{display:flex;gap:8px;align-items:flex-start;background:var(--info-050);border:1px solid var(--info-border);border-radius:6px;padding:9px 12px;color:var(--info-700);font-size:12px;margin:12px 0}
+.cols{display:flex;gap:14px}
+.col{flex:1 1 0;min-width:0}
+.flab{font-size:12px;font-weight:600;margin-bottom:4px;display:flex;gap:4px}
+.flab .req{color:var(--danger-600)}
+.flab .hint{font-weight:400;font-size:11px;color:var(--text-3)}
+.inp{height:32px;border:1px solid var(--border-2);border-radius:4px;display:flex;align-items:center;padding:0 10px;font-size:13px;background:#fff;color:var(--text-1)}
+.inp.ta{height:auto;min-height:64px;align-items:flex-start;padding:7px 10px;font-size:13px;color:var(--text-2)}
+.inp .ph{color:var(--text-4);font-size:12px}
+.sel{background:var(--brand-100);border-radius:2px;box-shadow:0 0 0 1px var(--brand-500)}
+.dfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:12px;border-top:1px solid var(--border-1)}
+.dbtn{height:32px;min-width:80px;border-radius:4px;font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--border-2);background:#fff;color:var(--text-1)}
+.dbtn.p{background:var(--brand-600);border-color:var(--brand-600);color:#fff}
+.fieldg{margin-bottom:12px}
+
+/* ===== 状态条 ===== */
+.states{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
+.state{background:#fff;border:1px solid var(--border-1);border-radius:8px;padding:10px 12px;min-width:150px}
+.state .cap{font-size:10px;color:var(--text-4);margin-top:6px;font-family:var(--font-mono)}
+.state .demo{height:36px;display:flex;align-items:center;gap:6px;border:1px dashed var(--border-2);border-radius:4px;padding:0 6px}
+.zoom{border:1px solid var(--border-1);border-radius:8px;background:#fff;padding:14px;overflow:auto}
+.zoom .track{position:relative;height:64px;background:repeating-linear-gradient(45deg,#FAFBFA,#FAFBFA 6px,#F3F5F4 6px,#F3F5F4 12px);border:1px solid var(--border-1);border-radius:4px}
+.zoom .tick{position:absolute;top:0;bottom:0;width:1px;background:#C08A00}
+.zoom .zone{position:absolute;top:6px;bottom:6px;border:1px dashed #C08A00;background:rgba(255,247,214,.6)}
+.zoom .cap{position:absolute;top:-2px;font-family:var(--font-mono);font-size:10px;color:#8C5A00;transform:translateY(-100%)}
+.notes{font-size:12px;color:var(--text-2);margin:10px 0 0;padding-left:18px}
+.notes li{margin:4px 0}
+.kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--border-2);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:980px){.two{grid-template-columns:1fr}}
+.cap-sm{font-size:11px;color:var(--text-3);margin:0 0 6px}
+.hl-txt{background:#FFF3C4;box-shadow:0 0 0 1px #E3C36B;border-radius:2px;padding:0 2px}
+</style>
+</head>
+<body class="">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19 5.7v5.9c0 4.4-2.9 7.4-7 8.9-4.1-1.5-7-4.5-7-8.9V5.7Z"/><path d="M9 12.1l2.2 2.2 3.9-4.2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.6" cy="10.6" r="6.4"/><path d="M15.3 15.3 21 21"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8.8" y="8.8" width="11.2" height="11.2" rx="2"/><path d="M15.2 5.2H6.4a2.2 2.2 0 0 0-2.2 2.2v8.8"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 6.2 15.4 12l-5.8 5.8"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.7-4 3.6-6 7.4-6s6.7 2 7.4 6"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.2" cy="15.8" r="3.6"/><path d="M10.8 13.2 20 4"/><path d="M17.2 6.8l2 2M15 9l2 2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.1 8.6 19 19 8.6 15.4 5 5 15.4Z"/><path d="M13.8 6.6l3.6 3.6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 7h15.6M9.2 7V4.6h5.6V7"/><path d="M6.6 7l.9 13.4h9l.9-13.4"/><path d="M10.4 11v5.6M13.6 11v5.6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11.2v5.2M12 7.9h.01"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="6.2" rx="7.4" ry="2.9"/><path d="M4.6 6.2v11.6c0 1.6 3.3 2.9 7.4 2.9s7.4-1.3 7.4-2.9V6.2"/><path d="M4.6 12c0 1.6 3.3 2.9 7.4 2.9s7.4-1.3 7.4-2.9"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.4" y="4" width="17.2" height="6.4" rx="1.7"/><rect x="3.4" y="13.6" width="17.2" height="6.4" rx="1.7"/><path d="M7 7.2h.01M7 16.8h.01"/><path d="M11 7.2h5M11 16.8h5"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8"/><path d="M12 3.4c2.5 2.5 2.5 14.7 0 17.2M12 3.4c-2.5 2.5-2.5 14.7 0 17.2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.6 12S6.2 6.4 12 6.4 21.4 12 21.4 12 17.8 17.6 12 17.6 2.6 12 2.6 12Z"/><circle cx="12" cy="12" r="2.9"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7.5h6M14 7.5h6M4 16.5h10M18 16.5h2"/><circle cx="12" cy="7.5" r="2.1"/><circle cx="16" cy="16.5" r="2.1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.4 10.6 12 15.2l4.6-4.6"/><path d="M4.5 19.5h15"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M9.4 3.4h5.2M10.4 3.4v5.8L5.6 18a1.8 1.8 0 0 0 1.6 2.6h9.6a1.8 1.8 0 0 0 1.6-2.6l-4.8-8.8V3.4"/><path d="M8 14.6h8"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 8 5 12l4.2 4M14.8 8 19 12l-4.2 4"/></symbol>
+  </defs>
+</svg>
+
+<div class="doc">
+  <div class="doc-head">
+    <h1>静匣 StillVault v1.0.6 · 界面与交互原型</h1>
+    <div class="sub">对应 PRD <code>08-PRD-1.0.6</code> / 规格 <code>UI-SPEC.md</code> · 基线 v1.0.5 (<code>b8648b4</code>) · 单文件离线，无外部资源</div>
+    <div class="legend">
+      <span><i style="background:var(--brand-600)"></i>既有组件（沿用 1.0.5）</span>
+      <span><i style="background:#FFF9E6;border:1px dashed #C08A00"></i>尺寸标注（可关闭）</span>
+      <span><i style="background:#FFF3C4;border:1px solid #E3C36B"></i>本版本新增/变更</span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="grp">
+      <span class="lbl">窗口宽</span>
+      <button class="btn" data-w="960">960</button>
+      <button class="btn" data-w="1040">1040</button>
+      <button class="btn" data-w="1060">1060</button>
+      <button class="btn" data-w="1080">1080</button>
+      <button class="btn" data-w="1100">1100</button>
+      <button class="btn on" data-w="1120">1120</button>
+      <button class="btn" data-w="1200">1200</button>
+      <button class="btn on" data-w="1280">1280</button>
+      <button class="btn" data-w="1440">1440</button>
+      <button class="btn" data-w="1920">1920</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <span class="lbl">对比</span>
+      <button class="btn" id="tog-all">全部折叠 / 展开</button>
+      <button class="btn ghost on" id="tog-ann">尺寸标注：开</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp" style="font-family:var(--font-mono);font-size:11px;color:var(--text-2)">
+      外宽 <b id="m-outer">732</b> ·
+      inner <b id="m-inner">698</b> ·
+      账号 <b id="m-name">190</b> ·
+      地址 <b id="m-url">284</b> ·
+      文本 <b id="m-tb">244</b> ·
+      <span id="m-state" style="color:var(--brand-600)">四列显示</span>
+    </div>
+  </div>
+
+  <!-- ============ ① 主列表 ============ -->
+  <section id="s1">
+    <div class="sec-head"><span class="no">R1·R2</span><h2>主列表：列宽重分配 + 复制按钮紧贴文本</h2>
+      <span class="cap">切换窗口宽，列宽按 <code>clamp(round(inner×0.272),140,220)</code> 实时重算</span></div>
+
+    <div class="stage">
+      <div id="win1" class="win" style="width:1280px;--c-name:190px;--c-url:284px">
+        <!-- 标题栏 -->
+        <div class="titlebar">
+          <div class="brandmark"><svg width="14" height="14"><use href="#i-shield"/></svg></div>
+          <span class="name">静匣 StillVault</span>
+          <span class="vault">个人密码库</span>
+          <span class="stat">已解锁</span>
+          <div class="right">
+            <span class="offline"><svg width="12" height="12" style="color:var(--brand-700)"><use href="#i-shield"/></svg>完全离线</span>
+          </div>
+        </div>
+        <!-- 命令栏 -->
+        <div class="cmdbar">
+          <div class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索系统、环境、主机、用户名、备注</span><span class="kbd">Ctrl+F</span></div>
+          <button class="sbtn"><svg width="14" height="14"><use href="#i-plus"/></svg>新建系统</button>
+          <button class="sbtn"><svg width="14" height="14"><use href="#i-key"/></svg>生成密码</button>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <button class="ibtn"><svg width="16" height="16"><use href="#i-download"/></svg></button>
+            <button class="ibtn"><svg width="16" height="16"><use href="#i-settings"/></svg></button>
+          </div>
+        </div>
+
+        <div class="main">
+          <!-- 左栏 -->
+          <div class="pane-left">
+            <div class="pane-hd">系统<span class="badge">3</span></div>
+            <div class="sysrow sel">
+              <div class="sysic"><svg width="15" height="15"><use href="#i-database"/></svg></div>
+              <div><div class="t">订单库 MySQL</div><div class="s">数据库 · 3 个环境</div></div>
+              <span class="badge">9</span>
+            </div>
+            <div class="sysrow">
+              <div class="sysic"><svg width="15" height="15"><use href="#i-server"/></svg></div>
+              <div><div class="t">内网跳板机</div><div class="s">服务器 · 1 个环境</div></div>
+              <span class="badge">2</span>
+            </div>
+            <div class="sysrow">
+              <div class="sysic"><svg width="15" height="15"><use href="#i-globe"/></svg></div>
+              <div><div class="t">公司门户</div><div class="s">网站 · 2 个环境</div></div>
+              <span class="badge">3</span>
+            </div>
+          </div>
+
+          <!-- 中栏 -->
+          <div class="pane-mid">
+            <div class="mid-hd">
+              <div>
+                <div class="t">订单库 MySQL <span class="chip neutral"><svg width="12" height="12"><use href="#i-database"/></svg>数据库</span></div>
+                <div class="n">核心交易库，生产变更需走审批</div>
+              </div>
+              <div class="acts">
+                <button class="sbtn">新建环境</button>
+                <button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                <button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+              </div>
+            </div>
+
+            <!-- 环境组：生产（展开） -->
+            <div class="card" data-card>
+              <div class="ghead" tabindex="0">
+                <span class="bar" style="background:var(--env-prod-fg)"></span>
+                <span class="chev"><svg><use href="#i-chevron-right"/></svg></span>
+                <span class="gname">生产环境</span>
+                <span class="chip p"><svg width="12" height="12"><use href="#i-shield"/></svg>生产</span>
+                <span class="host">db-prod-01.corp.internal</span>
+                <span class="gcount">3 个账号</span>
+                <span class="gright">
+                  <button class="ghostbtn hostcopy" title="复制主机地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                  <button class="sbtn">新建账号</button>
+                  <button class="ghostbtn" title="编辑环境"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                  <button class="ghostbtn" title="删除环境"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                </span>
+              </div>
+              <div class="gbody">
+                <!-- 列宽标注 -->
+                <div class="annline">
+                  <span class="seg" style="width:var(--c-name)">账号 <b id="a-name">190</b></span>
+                  <span class="seg" style="width:var(--c-url)">地址 / 主机 <b id="a-url">284</b>　（文本 ≤ <b id="a-tb">244</b>）</span>
+                  <span class="seg" style="width:88px">更新 88</span>
+                  <span class="seg" style="width:136px">操作 136</span>
+                </div>
+                <div class="thead">
+                  <div class="h" style="flex:0 0 var(--c-name)">账号</div>
+                  <div class="h" style="flex:0 0 var(--c-url)">地址 / 主机</div>
+                  <div class="h" style="flex:0 0 88px">更新</div>
+                  <div class="h" style="flex:0 0 136px">操作</div>
+                </div>
+                <div class="row sel">
+                  <div class="c-name"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+                  <div class="c-url" data-url="db-prod-01.corp.internal:3306">
+                    <span class="addr">db-prod-01.corp.internal:3306</span>
+                    <button class="ibtn cbtn" title="复制地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                  </div>
+                  <div class="c-upd">2025-11-18</div>
+                  <div class="c-act">
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="c-name"><div class="u">app_ro</div><div class="r">应用只读</div></div>
+                  <div class="c-url" data-url="10.0.0.8">
+                    <span class="addr">10.0.0.8</span>
+                    <button class="ibtn cbtn" title="复制地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                  </div>
+                  <div class="c-upd">2025-11-02</div>
+                  <div class="c-act">
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="c-name"><div class="u">ops@corp.local</div><div class="r">运维巡检（只读库）</div></div>
+                  <div class="c-url" data-url="">
+                    <span class="addr empty">—</span>
+                    <button class="ibtn cbtn" disabled title="该账号没有地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                  </div>
+                  <div class="c-upd">2025-10-27</div>
+                  <div class="c-act">
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 环境组：测试（折叠） -->
+            <div class="card collapsed" data-card>
+              <div class="ghead" tabindex="0">
+                <span class="bar" style="background:var(--env-test-fg)"></span>
+                <span class="chev"><svg><use href="#i-chevron-right"/></svg></span>
+                <span class="gname">测试环境</span>
+                <span class="chip t"><svg width="12" height="12"><use href="#i-flask"/></svg>测试</span>
+                <span class="host">db-test-01.corp.internal</span>
+                <span class="gcount">1 个账号</span>
+                <span class="gright">
+                  <button class="ghostbtn hostcopy" title="复制主机地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                  <button class="sbtn">新建账号</button>
+                  <button class="ghostbtn" title="编辑环境"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                  <button class="ghostbtn" title="删除环境"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                </span>
+              </div>
+              <div class="gbody">
+                <div class="thead">
+                  <div class="h" style="flex:0 0 var(--c-name)">账号</div>
+                  <div class="h" style="flex:0 0 var(--c-url)">地址 / 主机</div>
+                  <div class="h" style="flex:0 0 88px">更新</div>
+                  <div class="h" style="flex:0 0 136px">操作</div>
+                </div>
+                <div class="row">
+                  <div class="c-name"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+                  <div class="c-url" data-url="10.2.3.4"><span class="addr">10.2.3.4</span>
+                    <button class="ibtn cbtn" title="复制地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div>
+                  <div class="c-upd">2025-09-14</div>
+                  <div class="c-act">
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 环境组：开发（折叠） -->
+            <div class="card collapsed" data-card>
+              <div class="ghead" tabindex="0">
+                <span class="bar" style="background:var(--env-dev-fg)"></span>
+                <span class="chev"><svg><use href="#i-chevron-right"/></svg></span>
+                <span class="gname">开发环境</span>
+                <span class="chip d"><svg width="12" height="12"><use href="#i-code"/></svg>开发</span>
+                <span class="gcount">1 个账号</span>
+                <span class="gright">
+                  <button class="sbtn">新建账号</button>
+                  <button class="ghostbtn" title="编辑环境"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                  <button class="ghostbtn" title="删除环境"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                </span>
+              </div>
+              <div class="gbody">
+                <div class="thead">
+                  <div class="h" style="flex:0 0 var(--c-name)">账号</div>
+                  <div class="h" style="flex:0 0 var(--c-url)">地址 / 主机</div>
+                  <div class="h" style="flex:0 0 88px">更新</div>
+                  <div class="h" style="flex:0 0 136px">操作</div>
+                </div>
+                <div class="row">
+                  <div class="c-name"><div class="u">dev_local</div><div class="r">本地开发</div></div>
+                  <div class="c-url" data-url="127.0.0.1"><span class="addr">127.0.0.1</span>
+                    <button class="ibtn cbtn" title="复制地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div>
+                  <div class="c-upd">2025-08-30</div>
+                  <div class="c-act">
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右栏 -->
+          <div class="pane-right">
+            <div class="pane-hd">详情</div>
+            <div class="detail">
+              <div class="crumb">订单库 MySQL › 生产 › app_rw</div>
+              <div class="uname">app_rw</div>
+              <div class="role">应用读写</div>
+              <div style="margin-top:6px"><span class="chip p"><svg width="12" height="12"><use href="#i-shield"/></svg>生产</span></div>
+              <div class="pwcard">
+                <div style="display:flex;align-items:center">
+                  <span class="lab">密码 · 已加密存储</span>
+                  <span style="margin-left:auto;display:flex;gap:4px">
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                    <button class="ibtn"><svg width="16" height="16"><use href="#i-eye"/></svg></button>
+                  </span>
+                </div>
+                <div class="pw">••••••••••••</div>
+                <div class="meter"><i></i></div>
+              </div>
+              <button class="prim">复制密码</button>
+              <button class="sec">复制用户名</button>
+              <div style="position:relative">
+                <button class="sec new" style="box-shadow:0 0 0 2px #FFF3C4 inset;border-color:#E3C36B">复制为新账号</button>
+              </div>
+              <div class="kv"><span class="k">地址</span><span class="mono">db-prod-01.corp.internal:3306</span></div>
+              <div class="kv"><span class="k">端口</span><span>3306</span></div>
+              <div class="kv"><span class="k">服务名</span><span>ORCLPDB1</span></div>
+              <div class="kv"><span class="k">环境</span><span>生产 · 生产</span></div>
+              <div class="meta">密码更新于 2025-11-18 09:12 · 条目 4f2a91b7<br>显示密码会在 10 秒后自动复原</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="stage-note" id="w1note">1280×800 · 100% 缩放 · 卡片外宽 732 / inner 698 → 账号 190 / 地址 284 / 更新 88 / 操作 136（合计 698）</div>
+    </div>
+
+    <div class="two" style="margin-top:18px">
+      <div>
+        <p class="cap-sm">列宽速查（由同一公式实时计算）</p>
+        <table class="spec" id="specTable">
+          <thead><tr><th>窗口宽</th><th>卡片外宽</th><th>inner</th><th>账号列</th><th>地址列</th><th>文本预算</th><th>更新</th><th>操作</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div>
+        <p class="cap-sm">要点（R1 / R2）</p>
+        <ul class="notes">
+          <li>账号列 = <code>clamp(round(inner×0.272), 140, 220)</code>；地址列 = <code>inner − 账号 − 224</code>，四列合计恒等于 inner（1280 → 698），「删除」图标不再越界。</li>
+          <li>复制按钮左缘 = <code>x_url + min(测量宽, 列宽−40) + 6</code>；右缘恒距列右 6 DIP，永不贴「更新」列。</li>
+          <li>短地址（<code>10.0.0.8</code>）时按钮紧跟文字；长地址（32 字符）仍完整显示；空地址显示 <code>—</code> 且按钮 40% 禁用。</li>
+          <li>断点：卡片外宽 &lt; 568（等价 inner &lt; 534）隐藏地址列 —— 960/1040/1060 隐藏，1080 起显示，显示档地址列最小 165 DIP。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ② 折叠 ============ -->
+  <section id="s2">
+    <div class="sec-head"><span class="no">R4</span><h2>环境分组折叠：44 DIP 组头 / 44+1 卡片 / 12 DIP 组间距</h2>
+      <span class="cap">点击组头空白区折叠；点右侧按钮不折叠（原型可试）</span></div>
+
+    <div class="stage">
+      <div class="win" style="width:760px;--left-w:0px;--right-w:0px">
+        <div class="mid-hd" style="height:78px">
+          <div><div class="t">订单库 MySQL <span class="chip neutral"><svg width="12" height="12"><use href="#i-database"/></svg>数据库</span></div>
+            <div class="n">折叠只是视图状态：计数、顺序、数据一律不变</div></div>
+          <div class="acts"><button class="sbtn">新建环境</button></div>
+        </div>
+        <div style="padding:0 16px 16px">
+          <!-- 折叠片：生产 -->
+          <div class="card collapsed" data-card style="position:relative">
+            <span class="ann" style="position:absolute;right:8px;top:-13px">44 + 1 DIP</span>
+            <div class="ghead" tabindex="0">
+              <span class="bar" style="background:var(--env-prod-fg);border-radius:8px 0 0 8px"></span>
+              <span class="chev"><svg><use href="#i-chevron-right"/></svg></span>
+              <span class="gname">生产环境</span>
+              <span class="chip p"><svg width="12" height="12"><use href="#i-shield"/></svg>生产</span>
+              <span class="host">db-prod-01</span>
+              <span class="gcount">3 个账号</span>
+              <span class="gright">
+                <button class="ghostbtn hostcopy" title="复制主机地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+                <button class="sbtn">新建账号</button>
+                <button class="ghostbtn" title="编辑环境"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                <button class="ghostbtn" title="删除环境"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+              </span>
+            </div>
+            <div class="gbody"><div class="thead"></div><div class="row"></div></div>
+          </div>
+
+          <!-- 展开片：测试 -->
+          <div class="card" data-card style="position:relative">
+            <span class="ann" style="position:absolute;right:8px;top:-13px">展开：44 + 表头 28 + 52×N + 8</span>
+            <div class="ghead" tabindex="0">
+              <span class="bar" style="background:var(--env-test-fg);border-radius:8px 0 0 0"></span>
+              <span class="chev"><svg><use href="#i-chevron-right"/></svg></span>
+              <span class="gname">测试环境</span>
+              <span class="chip t"><svg width="12" height="12"><use href="#i-flask"/></svg>测试</span>
+              <span class="gcount">2 个账号</span>
+              <span class="gright">
+                <button class="sbtn">新建账号</button>
+                <button class="ghostbtn" title="编辑环境"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                <button class="ghostbtn" title="删除环境"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+              </span>
+            </div>
+            <div class="gbody">
+              <div class="thead">
+                <div class="h" style="flex:0 0 160px">账号</div>
+                <div class="h" style="flex:0 0 240px">地址 / 主机</div>
+                <div class="h" style="flex:0 0 88px">更新</div>
+                <div class="h" style="flex:0 0 136px">操作</div>
+              </div>
+              <div class="row"><div class="c-name" style="flex:0 0 160px"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+                <div class="c-url" data-url="10.2.3.4" style="flex:0 0 240px"><span class="addr">10.2.3.4</span>
+                  <button class="ibtn cbtn" title="复制地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div>
+                <div class="c-upd">2025-09-14</div>
+                <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+              </div>
+              <div class="row"><div class="c-name" style="flex:0 0 160px"><div class="u">qa_reader</div><div class="r">测试只读</div></div>
+                <div class="c-url" data-url="db-test-01.corp.internal:3306" style="flex:0 0 240px"><span class="addr">db-test-01.corp.internal:3306</span>
+                  <button class="ibtn cbtn" title="复制地址"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div>
+                <div class="c-upd">2025-09-02</div>
+                <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-card>
+            <div class="ghead" tabindex="0">
+              <span class="bar" style="background:var(--text-2)"></span>
+              <span class="chev"><svg><use href="#i-chevron-right"/></svg></span>
+              <span class="gname">预发</span>
+              <span class="gcount">0 个账号</span>
+              <span class="gright">
+                <button class="sbtn">新建账号</button>
+                <button class="ghostbtn" title="编辑环境"><svg width="16" height="16"><use href="#i-edit"/></svg></button>
+                <button class="ghostbtn" title="删除环境"><svg width="16" height="16"><use href="#i-trash"/></svg></button>
+              </span>
+            </div>
+            <div class="gbody">
+              <div class="thead">
+                <div class="h" style="flex:0 0 160px">账号</div>
+                <div class="h" style="flex:0 0 240px">地址 / 主机</div>
+                <div class="h" style="flex:0 0 88px">更新</div>
+                <div class="h" style="flex:0 0 136px">操作</div>
+              </div>
+              <div style="height:44px;display:flex;align-items:center;gap:6px;padding:0 16px;font-size:11px;color:var(--text-3)">
+                这个环境还没有账号。<a href="#" style="color:var(--brand-600)">新建账号</a>
+              </div>
+              <div style="height:8px"></div>
+            </div>
+          </div>
+          <div class="ann" style="display:inline-block;margin-top:10px">组间距 12 DIP（与卡片描边共同构成层级）</div>
+        </div>
+      </div>
+      <div class="stage-note">折叠后：表头 / 账号行 / 空环境提示 / 底部 8 DIP 全部隐藏，卡片收缩为 44+1，四角 8 DIP 完整；箭头 ▸→▾（120 ms 旋转）。</div>
+    </div>
+
+    <div class="two" style="margin-top:18px">
+      <div>
+        <p class="cap-sm">组头热区与命中优先级</p>
+        <div class="zoom">
+          <div class="track" style="height:74px">
+            <div class="zone" style="left:0;right:0;border-color:#C08A00;background:rgba(255,247,214,.35)"></div>
+            <div class="pin" style="left:8px;top:8px">折叠热区：整条 44 DIP（除下列子矩形）</div>
+            <div class="zone" style="left:auto;right:120px;width:112px;background:rgba(196,43,28,.12);border-color:#C42B1C"></div>
+            <div class="pin" style="right:118px;top:34px;color:#A21A12;border-color:#E7B4AE;background:#FCECEA">按钮区：优先命中</div>
+            <div class="tick" style="left:13px"></div><div class="pin" style="left:10px;bottom:6px">13</div>
+            <div class="tick" style="left:29px"></div><div class="pin" style="left:27px;bottom:6px">29</div>
+            <div class="tick" style="left:35px"></div><div class="pin" style="left:33px;bottom:6px">文本 35</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li>箭头槽位 16×16 位于 <code>x = 13</code>（竖条右缘 5 + 8）；文本起点 35（+6）。</li>
+          <li>子矩形（命中时不折叠）：新建账号 / 编辑 / 删除 / 复制主机地址 / <b>预设 chip</b>。</li>
+          <li><b>chip 是信息标签，不可点</b>：无任何动作、悬停时组头不变色、光标保持默认箭头（PRD 修订 01 · P-02）。</li>
+          <li>判定顺序：先算 <code>over_child</code>，再决定是否注册折叠热区；组头只在 <code>!over_child</code> 时变色。</li>
+          <li><span class="kbd">Tab</span> 到组头，<span class="kbd">Enter</span> / <span class="kbd">Space</span> 切换；焦点环 2 DIP 内侧。</li>
+        </ul>
+      </div>
+      <div>
+        <p class="cap-sm">地址单元格几何（放大）</p>
+        <div class="zoom">
+          <div class="track">
+            <div class="zone" style="left:0;width:150px;background:rgba(26,78,133,.08);border-color:#1A4E85"></div>
+            <div class="pin" style="left:2px;top:8px;color:#1A4E85;border-color:#9DBCDF;background:#E9F1FA">文本（≤ 列宽−40）</div>
+            <div class="zone" style="left:156px;width:28px;background:rgba(17,86,79,.14);border-color:#11564F"></div>
+            <div class="pin" style="left:150px;top:34px;color:#0C4A44;border-color:#A9CFC8;background:#E9F3F1">28</div>
+            <div class="zone" style="left:190px;width:90px;background:repeating-linear-gradient(45deg,#F0F3F2,#F0F3F2 6px,#E7EBEA 6px,#E7EBEA 12px);border-color:#B9C0BD"></div>
+            <div class="pin" style="left:196px;top:8px">余量（可点选该行）</div>
+            <div class="tick" style="left:0"></div>
+            <div class="tick" style="left:150px"></div><div class="pin" style="left:118px;bottom:4px">6</div>
+            <div class="tick" style="left:184px"></div><div class="pin" style="left:174px;bottom:4px">6</div>
+            <div class="tick" style="left:280px"></div><div class="pin" style="left:250px;bottom:4px">列右缘 −6</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li>按钮左缘 = 文本实测宽 + 6；短地址时紧随文字，长地址时退到"文本占满"位。</li>
+          <li>按钮 28×28 热区、图标 16；点击不改变行选中态、不弹右键菜单。</li>
+          <li>空地址：文本 <code>—</code>，按钮 40% 透明不可点，tooltip「该账号没有地址」。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ③ 复制账号弹窗 ============ -->
+  <section id="s3">
+    <div class="sec-head"><span class="no">R3</span><h2>复制为新账号：560 宽对话框（复用新建账号表单）</h2>
+      <span class="cap">用户名继承并全选；密码空置 + 信息提示条</span></div>
+
+    <div class="stage">
+      <div class="win" style="width:1000px">
+        <div class="titlebar">
+          <div class="brandmark"><svg width="14" height="14"><use href="#i-shield"/></svg></div>
+          <span class="name">静匣 StillVault</span><span class="vault">个人密码库</span><span class="stat">已解锁</span>
+        </div>
+        <div class="cmdbar" style="opacity:.55">
+          <div class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索系统、环境、主机、用户名、备注</span></div>
+        </div>
+        <div class="main" style="height:700px;display:block;position:relative">
+          <!-- 背景内容（虚化感由遮罩承担） -->
+          <div style="padding:16px">
+            <div class="annline"><span class="seg" style="width:190px">账号 190</span><span class="seg" style="width:284px">地址 284</span><span class="seg" style="width:88px">更新</span><span class="seg" style="width:136px">操作</span></div>
+            <div class="row"><div class="c-name"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+              <div class="c-url" data-url="db-prod-01.corp.internal:3306"><span class="addr">db-prod-01.corp.internal:3306</span><button class="ibtn cbtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div>
+              <div class="c-upd">2025-11-18</div>
+              <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+            </div>
+          </div>
+
+          <div class="scrim">
+            <div class="dlg">
+              <div class="dhd">
+                <div style="min-width:0">
+                  <h3>复制为新账号</h3>
+                  <div class="src">来源：订单库 MySQL › 生产 › app_rw</div>
+                </div>
+                <button class="ibtn" style="margin-left:auto"><svg width="16" height="16"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="hsep"></div>
+
+              <div class="envrow">
+                <span>订单库 MySQL ›</span>
+                <span class="selectbox">生产<span style="margin-left:auto;color:var(--text-3)">▾</span></span>
+                <span class="chip p"><svg width="12" height="12"><use href="#i-shield"/></svg>生产</span>
+                <span style="font-size:10px;color:var(--text-4)">切换环境后保存即生效（仅限同一系统）</span>
+              </div>
+
+              <div class="notice">
+                <svg width="16" height="16" style="flex:0 0 16px;margin-top:1px"><use href="#i-info"/></svg>
+                <span>密码不会从原账号带出，请重新输入或生成。</span>
+              </div>
+
+              <div class="cols">
+                <div class="col">
+                  <div class="fieldg">
+                    <div class="flab">用户名<span class="req">*</span><span class="hint">1–200 个字符</span></div>
+                    <div class="inp" style="position:relative"><span class="sel">app_rw</span></div>
+                    <div class="ann" style="margin-top:3px">初始焦点 + 全选（直接键入即覆盖）</div>
+                  </div>
+                  <div class="fieldg">
+                    <div class="flab">密码<span class="req">*</span><span class="hint">1–4096 个字符</span></div>
+                    <div class="inp" style="gap:6px"><span class="ph">输入或生成密码</span>
+                      <span style="margin-left:auto;display:flex;gap:2px;color:var(--text-2)">
+                        <span class="ibtn"><svg width="16" height="16"><use href="#i-eye"/></svg></span>
+                        <span class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></span>
+                      </span>
+                    </div>
+                    <div class="meter" style="margin-top:6px"><i style="width:5%;background:var(--danger-500)"></i></div>
+                  </div>
+                  <div class="fieldg" style="margin-bottom:0">
+                    <div class="flab">角色 / 用途<span class="hint">最多 120 字</span></div>
+                    <div class="inp">应用读写</div>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="fieldg">
+                    <div class="flab">地址 / 主机<span class="hint">最多 500 字</span></div>
+                    <div class="inp">db-prod-01.corp.internal</div>
+                  </div>
+                  <div class="fieldg">
+                    <div class="flab">端口<span class="hint">1–65535，可留空</span></div>
+                    <div class="inp">3306</div>
+                  </div>
+                  <div class="fieldg">
+                    <div class="flab">服务名<span class="hint">Service Name，可留空</span></div>
+                    <div class="inp">ORCLPDB1</div>
+                  </div>
+                  <div class="fieldg" style="margin-bottom:0">
+                    <div class="flab">备注<span class="hint">最多 4000 字</span></div>
+                    <div class="inp ta">仅内网、每 90 天轮换</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dfoot">
+                <button class="dbtn">取消</button>
+                <button class="dbtn p">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="stage-note">保存后：新记录紧随源账号（同环境）/ 目标环境末尾（跨环境），选中新账号，Toast「账号已复制并保存」；若目标环境折叠则自动展开并滚动可见。</div>
+    </div>
+
+    <div class="two" style="margin-top:18px">
+      <div>
+        <p class="cap-sm">入口（两处，行内不加第 5 个图标）</p>
+        <div style="background:#fff;border:1px solid var(--border-2);border-radius:6px;padding:4px 0;width:240px;box-shadow:0 10px 28px rgba(17,28,25,.16)">
+          <div style="height:28px;display:flex;align-items:center;padding:0 12px;font-size:12px">复制密码</div>
+          <div style="height:28px;display:flex;align-items:center;padding:0 12px;font-size:12px">复制用户名</div>
+          <div style="height:28px;display:flex;align-items:center;padding:0 12px;font-size:12px">复制地址</div>
+          <div style="height:28px;display:flex;align-items:center;padding:0 12px;font-size:12px;background:var(--surface-3);border-left:2px solid var(--brand-600)">复制为新账号…</div>
+          <div style="height:1px;background:var(--border-1);margin:4px 0"></div>
+          <div style="height:28px;display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--danger-600)">删除账号…</div>
+        </div>
+        <ul class="notes">
+          <li>菜单位置：复制地址之后、分隔线之前；<span class="kbd">Shift+F10</span> 可开。</li>
+          <li>详情栏：复制用户名下方 6 DIP，整宽次按钮。</li>
+        </ul>
+      </div>
+      <div>
+        <p class="cap-sm">字段继承规则</p>
+        <table class="spec">
+          <tbody>
+            <tr><td>用户名</td><td style="text-align:left">继承 + 全选（不加 <code>-copy</code>）</td></tr>
+            <tr class="hl"><td>密码</td><td style="text-align:left"><b>空置必填</b>，不解密源密码</td></tr>
+            <tr><td>角色 / 地址 / 端口 / 服务名 / 备注</td><td style="text-align:left">继承</td></tr>
+            <tr><td>环境</td><td style="text-align:left">默认源环境，可切同系统其它环境</td></tr>
+            <tr><td>强度 / 密码更新时间</td><td style="text-align:left">按新密码重算，不继承</td></tr>
+            <tr><td>id / 创建时间</td><td style="text-align:left">新 UUID / 当前时间</td></tr>
+            <tr><td>初始 dirty</td><td style="text-align:left">false（Esc 不弹"放弃更改"）</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ④ before / after ============ -->
+  <section id="s4">
+    <div class="sec-head"><span class="no">R1</span><h2>列宽 before / after（1280×800）</h2>
+      <span class="cap">同一份数据、同一个地址，1.0.5 被截断，1.0.6 完整可读</span></div>
+
+    <div style="display:block">
+      <div>
+        <p class="cap-sm" style="color:var(--text-2)">1.0.5（现状）· 账号 306 / 地址 168 / 文本预算 134　<span style="color:var(--text-4)">（PRD 文字里的 338 为未扣行内边距的算术值）</span></p>
+        <div class="win" style="width:732px;--c-name:306px;--c-url:168px">
+          <div class="thead" style="border-top:1px solid var(--border-1)">
+            <div class="h" style="flex:0 0 306px">账号</div>
+            <div class="h" style="flex:0 0 168px">地址 / 主机</div>
+            <div class="h" style="flex:0 0 88px">更新</div>
+            <div class="h" style="flex:0 0 136px">操作</div>
+          </div>
+          <div class="row">
+            <div class="c-name" style="flex:0 0 306px"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+            <div class="c-url" data-url="db-prod-01.corp.internal:3306" data-legacy="1" style="flex:0 0 168px">
+              <span class="addr">db-prod-01.corp.internal:3306</span>
+              <button class="ibtn cbtn" style="left:140px"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+            </div>
+            <div class="c-upd">2025-11-18</div>
+            <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+          </div>
+          <div class="row">
+            <div class="c-name" style="flex:0 0 306px"><div class="u">app_ro</div><div class="r">应用只读</div></div>
+            <div class="c-url" data-url="10.0.0.8" data-legacy="1" style="flex:0 0 168px">
+              <span class="addr">10.0.0.8</span>
+              <button class="ibtn cbtn" style="left:140px"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+            </div>
+            <div class="c-upd">2025-11-02</div>
+            <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+          </div>
+        </div>
+        <ul class="notes" style="color:var(--danger-600)">
+          <li>地址被截断为 <code>db-prod-01.corp.int…</code>（约 20 字符），无法核对是哪台机器。</li>
+          <li>短地址 <code>10.0.0.8</code> 的复制按钮停在列右缘，紧邻「更新」列。</li>
+          <li>用户名占 306 DIP（PRD 文字写 338，是未扣行内边距的算术值），远超实际需要。</li>
+        </ul>
+      </div>
+      <div>
+        <p class="cap-sm" style="color:var(--success-700)">1.0.6（本设计）· 账号 190 / 地址 284 / 文本预算 244</p>
+        <div class="win" style="width:732px;--c-name:190px;--c-url:284px">
+          <div class="thead" style="border-top:1px solid var(--border-1)">
+            <div class="h" style="flex:0 0 190px">账号</div>
+            <div class="h" style="flex:0 0 284px">地址 / 主机</div>
+            <div class="h" style="flex:0 0 88px">更新</div>
+            <div class="h" style="flex:0 0 136px">操作</div>
+          </div>
+          <div class="row">
+            <div class="c-name" style="flex:0 0 190px"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+            <div class="c-url" data-url="db-prod-01.corp.internal:3306" style="flex:0 0 284px">
+              <span class="addr">db-prod-01.corp.internal:3306</span>
+              <button class="ibtn cbtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+            </div>
+            <div class="c-upd">2025-11-18</div>
+            <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+          </div>
+          <div class="row">
+            <div class="c-name" style="flex:0 0 190px"><div class="u">app_ro</div><div class="r">应用只读</div></div>
+            <div class="c-url" data-url="10.0.0.8" style="flex:0 0 284px">
+              <span class="addr">10.0.0.8</span>
+              <button class="ibtn cbtn"><svg width="16" height="16"><use href="#i-copy"/></svg></button>
+            </div>
+            <div class="c-upd">2025-11-02</div>
+            <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+          </div>
+        </div>
+        <ul class="notes" style="color:var(--success-700)">
+          <li>32 字符地址完整显示（约 211 DIP ≤ 244），无需悬停。</li>
+          <li>复制按钮紧跟文字（<code>10.0.0.8</code> 测量 52.8 → 按钮左缘距地址列起点 58.8 DIP），右缘距「更新」列 197.2 DIP。</li>
+          <li>用户名收窄但 <code>ops@corp.local</code> / <code>readonly_01</code> 仍可读；超长时悬停看全文。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ⑤ 状态与边界 ============ -->
+  <section id="s5">
+    <div class="sec-head"><span class="no">STATE</span><h2>复制按钮与组头状态</h2><span class="cap">只换底、不位移</span></div>
+    <div class="states">
+      <div class="state"><div class="demo"><span class="mono" style="font-size:11px;color:var(--text-2)">10.0.0.8</span><button class="ibtn" style="margin-left:6px"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div><div class="cap">默认 · 透明底</div></div>
+      <div class="state"><div class="demo"><span class="mono" style="font-size:11px;color:var(--text-2)">10.0.0.8</span><button class="ibtn" style="margin-left:6px;background:var(--surface-3)"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div><div class="cap">悬停 · surface-3</div></div>
+      <div class="state"><div class="demo"><span class="mono" style="font-size:11px;color:var(--text-2)">10.0.0.8</span><button class="ibtn focus" style="margin-left:6px"><svg width="16" height="16"><use href="#i-copy"/></svg></button></div><div class="cap">焦点 · 2 DIP 品牌环</div></div>
+      <div class="state"><div class="demo"><span class="mono" style="font-size:11px;color:var(--text-3)">—</span><button class="ibtn" style="margin-left:6px" disabled><svg width="16" height="16"><use href="#i-copy"/></svg></button></div><div class="cap">空地址 · 40% 禁用</div></div>
+      <div class="state" style="min-width:220px"><div class="demo" style="border-style:solid;background:var(--surface-2)"><svg width="16" height="16" style="color:var(--text-3)"><use href="#i-chevron-right"/></svg><span style="font-size:13px;font-weight:600;margin-left:6px">生产</span><span style="font-size:11px;color:var(--text-3);margin-left:8px">3 个账号</span></div><div class="cap">折叠组头 · ▸ 0°</div></div>
+      <div class="state" style="min-width:220px"><div class="demo" style="border-style:solid;background:var(--surface-3)"><svg width="16" height="16" style="color:var(--text-2);transform:rotate(90deg)"><use href="#i-chevron-right"/></svg><span style="font-size:13px;font-weight:600;margin-left:6px">生产</span><span style="font-size:11px;color:var(--text-3);margin-left:8px">3 个账号</span></div><div class="cap">悬停热区 · ▾ 90°</div></div>
+      <div class="state" style="min-width:230px"><div class="demo" style="border-style:solid;background:var(--surface-2)"><svg width="16" height="16" style="color:var(--text-3);transform:rotate(90deg)"><use href="#i-chevron-right"/></svg><span style="font-size:13px;font-weight:600;margin-left:6px">生产</span><span class="chip p" style="margin-left:6px;box-shadow:0 0 0 1px #C42B1C inset"><svg width="12" height="12"><use href="#i-shield"/></svg>生产</span></div><div class="cap">chip 悬停 · 组头不变色 / 非手型</div></div>
+    </div>
+
+    <div class="two" style="margin-top:20px">
+      <div>
+        <p class="cap-sm">窄窗口（960×640）：地址列隐藏，账号列独占</p>
+        <div class="win" style="width:100%;--left-w:0px;--right-w:0px;--c-name:198px;--c-url:0px">
+          <div class="thead" style="border-top:1px solid var(--border-1)">
+            <div class="h" style="flex:0 0 198px">账号</div>
+            <div class="h" style="flex:0 0 88px">更新</div>
+            <div class="h" style="flex:0 0 136px">操作</div>
+          </div>
+          <div class="row">
+            <div class="c-name" style="flex:0 0 198px"><div class="u">app_rw</div><div class="r">应用读写</div></div>
+            <div class="c-upd">2025-11-18</div>
+            <div class="c-act"><button class="ibtn"><svg width="16" height="16"><use href="#i-user"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-key"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-edit"/></svg></button><button class="ibtn"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li>卡片外宽 456 &lt; 568 → 不渲染地址列与按钮；复制入口退回右键菜单与详情栏。</li>
+          <li>无横向滚动条，操作列 136 DIP 完整可见。</li>
+        </ul>
+      </div>
+      <div>
+        <p class="cap-sm">1120 断点台阶（已知，需截图备案）</p>
+        <table class="spec">
+          <thead><tr><th>窗口宽</th><th>卡片外宽</th><th>账号列</th><th>地址列</th></tr></thead>
+          <tbody>
+            <tr><td>1119（窄栏）</td><td class="mono">615.0</td><td class="mono">158</td><td class="mono">199</td></tr>
+            <tr class="hl"><td>1120（标准栏）</td><td class="mono">572.0</td><td class="mono">146</td><td class="mono">168</td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li>窗口加宽 1 DIP，左右栏各加宽 20 / 24，卡片外宽 615 → 572，地址列 199 → 168（−31 DIP）。</li>
+          <li>1120 档地址列 168 与 1.0.5 持平；显示档最小 165 出现在 inner = 534（约 1080 窗口），符合修订 01 的「显示即 ≥165」。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div style="margin-top:20px">
+      <p class="cap-sm">键盘路径（新增两个停靠点，需回归 <code>Ctrl+C</code> 语义）</p>
+      <ul class="notes">
+        <li>Tab：搜索 → 命令栏按钮 → 类型筛选 → 系统列表 → <span class="hl-txt">环境组头</span> → 行内<span class="hl-txt">复制地址</span> → 4 个操作图标 → 下一个组头…</li>
+        <li>组头：<span class="kbd">Enter</span> / <span class="kbd">Space</span> 折叠；折叠后 Tab 自动跳过隐藏行。</li>
+        <li>复制按钮：<span class="kbd">Enter</span> / <span class="kbd">Space</span> 复制；焦点环不被列裁切。</li>
+        <li>复制对话框：<span class="kbd">Esc</span> 取消（未改动时不弹确认）、<span class="kbd">Ctrl+L</span> 锁定即丢弃、<span class="kbd">Tab</span> 在对话框内循环。</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const root = document.documentElement;
+
+  // ---------- 列宽模型：与 PRD 修订 01（P-01）一致 ----------
+  const PAD_X = 16, UPDATED = 88, ACTIONS = 136, FIXED = UPDATED + ACTIONS;
+  const NEED_URL_OUTER = 568;                 // 卡片外宽 < 568 → 隐藏地址列（等价 inner < 534）
+  function metrics(W){
+    const std = W >= 1120;
+    const left = std ? 216 : 196, right = std ? 300 : 276;
+    const outer = W - left - right - PAD_X * 2;  // 卡片外宽（ui.available_width()）
+    const inner = outer - 34;                    // 四列可分配 = 外宽 − 描边 2 − 行内边距 32
+    const hide = outer < NEED_URL_OUTER;
+    const name = hide ? Math.max(inner - FIXED, 120)
+                      : Math.min(Math.max(Math.round(inner * 0.272), 140), 220);
+    const url = hide ? 0 : inner - name - FIXED;
+    return {W, left, right, outer, inner, hide, name, url, textBudget: Math.max(url - 40, 0)};
+  }
+
+  // ---------- 文本测量：与渲染同字体 ----------
+  const probe = document.createElement('span');
+  probe.className = 'addr';
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;left:-9999px;top:0';
+  document.body.appendChild(probe);
+  function measure(text){
+    probe.textContent = text || '';
+    return probe.getBoundingClientRect().width;
+  }
+
+  function layoutAddressCells(){
+    document.querySelectorAll('.c-url').forEach(cell => {
+      if (cell.dataset.legacy) return;                 // before 图固定为 1.0.5 位置
+      const url = cell.closest('.win');
+      const urlW = parseFloat(getComputedStyle(cell).width) || 0;
+      if (urlW <= 0) return;
+      const text = cell.dataset.url || '';
+      const budget = Math.max(urlW - 40, 0);
+      const tw = text ? Math.min(measure(text), budget) : 0;
+      const btn = cell.querySelector('.cbtn');
+      const addr = cell.querySelector('.addr');
+      if (addr) addr.style.maxWidth = budget + 'px';
+      if (btn) btn.style.setProperty('--btn-left', (tw + 6) + 'px');
+    });
+  }
+
+  // ---------- 窗口缩放适配 ----------
+  function fit(){
+    document.querySelectorAll('.stage .win').forEach(win => {
+      win.style.transform = 'none';
+      const stage = win.parentElement;
+      const avail = stage.clientWidth - 32;
+      const w = parseFloat(win.style.width) || win.offsetWidth;
+      if (w > avail && avail > 0){
+        const s = avail / w;
+        win.style.transformOrigin = 'top left';
+        win.style.transform = 'scale(' + s + ')';
+        stage.style.height = (win.offsetHeight * s + 32) + 'px';
+      } else {
+        stage.style.height = '';
+      }
+    });
+  }
+
+  // ---------- 顶部窗口宽切换 ----------
+  const m = metrics(1280);
+  const fields = {
+    outer: document.getElementById('m-outer'),
+    inner: document.getElementById('m-inner'),
+    name: document.getElementById('m-name'),
+    url: document.getElementById('m-url'),
+    tb: document.getElementById('m-tb'),
+    state: document.getElementById('m-state'),
+    aName: document.getElementById('a-name'),
+    aUrl: document.getElementById('a-url'),
+    aTb: document.getElementById('a-tb'),
+    note: document.getElementById('w1note'),
+    win: document.getElementById('win1')
+  };
+
+  function applyWidth(W){
+    const v = metrics(W);
+    root.style.setProperty('--c-name', v.name + 'px');
+    root.style.setProperty('--c-url', v.url + 'px');
+    fields.win.style.width = W + 'px';
+    fields.win.style.setProperty('--c-name', v.name + 'px');
+    fields.win.style.setProperty('--c-url', v.url + 'px');
+    fields.win.style.setProperty('--left-w', v.left + 'px');
+    fields.win.style.setProperty('--right-w', v.right + 'px');
+    // 隐藏地址列时同步折叠表头/行内的地址格
+    fields.win.querySelectorAll('.c-url').forEach(c => c.style.display = v.hide ? 'none' : '');
+    fields.win.querySelectorAll('.thead .h').forEach((h, i) => { if (i === 1) h.style.display = v.hide ? 'none' : ''; });
+    fields.win.querySelectorAll('.annline .seg').forEach((s, i) => { if (i === 1) s.style.display = v.hide ? 'none' : ''; });
+
+    fields.outer.textContent = v.outer.toFixed(1);
+    fields.inner.textContent = v.inner.toFixed(1);
+    fields.name.textContent = v.name.toFixed(0);
+    fields.url.textContent = v.hide ? '隐藏' : v.url.toFixed(0);
+    fields.tb.textContent = v.hide ? '—' : v.textBudget.toFixed(0);
+    fields.state.textContent = v.hide ? '窄栏：地址列隐藏' : '四列显示';
+    fields.state.style.color = v.hide ? '#8A5300' : 'var(--brand-600)';
+    if (fields.aName) fields.aName.textContent = v.name.toFixed(0);
+    if (fields.aUrl) fields.aUrl.textContent = v.hide ? '隐藏' : v.url.toFixed(0);
+    if (fields.aTb) fields.aTb.textContent = v.hide ? '—' : v.textBudget.toFixed(0);
+    fields.note.textContent = W + '×800 · 100% 缩放 · 卡片外宽 ' + v.outer.toFixed(1) +
+      ' / inner ' + v.inner.toFixed(1) +
+      ' → 账号 ' + v.name.toFixed(0) + ' / 地址 ' + (v.hide ? '隐藏' : v.url.toFixed(0)) +
+      ' / 更新 88 / 操作 136（合计 ' + (v.hide ? (v.name + FIXED).toFixed(0) : v.inner.toFixed(0)) + '）';
+
+    layoutAddressCells();
+    fit();
+  }
+
+  document.querySelectorAll('.toolbar .btn[data-w]').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.toolbar .btn[data-w]').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      applyWidth(parseFloat(b.dataset.w));
+    });
+  });
+
+  // ---------- 折叠 ----------
+  document.querySelectorAll('.card[data-card] .ghead').forEach(h => {
+    h.addEventListener('click', e => {
+      if (e.target.closest('.sbtn') || e.target.closest('.ghostbtn')) return;
+      h.closest('.card').classList.toggle('collapsed');
+    });
+    h.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); h.closest('.card').classList.toggle('collapsed'); }
+    });
+  });
+  const togAll = document.getElementById('tog-all');
+  let allCollapsed = false;
+  togAll.addEventListener('click', () => {
+    allCollapsed = !allCollapsed;
+    document.querySelectorAll('#win1 .card[data-card]').forEach(c => c.classList.toggle('collapsed', allCollapsed));
+    fit();
+  });
+
+  // ---------- 标注开关 ----------
+  const togAnn = document.getElementById('tog-ann');
+  togAnn.addEventListener('click', () => {
+    document.body.classList.toggle('no-ann');
+    const off = document.body.classList.contains('no-ann');
+    togAnn.classList.toggle('on', !off);
+    togAnn.textContent = '尺寸标注：' + (off ? '关' : '开');
+  });
+
+  // ---------- 速查表 ----------
+  const tb = document.querySelector('#specTable tbody');
+  [960,1040,1060,1080,1100,1120,1200,1280,1440,1920].forEach(W => {
+    const v = metrics(W);
+    const tr = document.createElement('tr');
+    if (W === 1280) tr.className = 'hl';
+    tr.innerHTML = '<td>' + W + (W === 1280 ? '（默认）' : '') + '</td>' +
+      '<td class="mono">' + v.outer.toFixed(0) + '</td>' +
+      '<td class="mono">' + v.inner.toFixed(0) + '</td>' +
+      '<td class="mono">' + v.name.toFixed(0) + '</td>' +
+      '<td class="mono">' + (v.hide ? '隐藏' : v.url.toFixed(0)) + '</td>' +
+      '<td class="mono">' + (v.hide ? '—' : v.textBudget.toFixed(0)) + '</td>' +
+      '<td class="mono">88</td><td class="mono">136</td>';
+    tb.appendChild(tr);
+  });
+
+  // ---------- 启动 ----------
+  applyWidth(1280);
+  window.addEventListener('resize', () => { fit(); });
+  window.addEventListener('load', () => { layoutAddressCells(); fit(); });
+})();
+</script>
+</body>
+</html>

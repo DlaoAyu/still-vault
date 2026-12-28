@@ -224,6 +224,8 @@ fn activate(app: &mut App, hit: &stillvault_core::search::SearchHit) {
                     .and_then(|v| v.find_environment(eid))
                     .and_then(|(_, e)| e.accounts.first())
                     .map(|a| a.id);
+                // 1.0.6（R4-09）：命中环境与命中账号一样，强制展开该环境。
+                app.collapsed_envs.expand(eid);
             }
         }
         HitKind::System => {

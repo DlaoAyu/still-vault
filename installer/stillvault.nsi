@@ -9,7 +9,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.1"
+  !define VERSION "1.0.6"
 !endif
 !ifndef SRCEXE
   !define SRCEXE "target/x86_64-pc-windows-gnu/release/stillvault.exe"

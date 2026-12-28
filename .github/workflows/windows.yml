@@ -48,7 +48,7 @@ jobs:
       - name: 打包便携版
         shell: pwsh
         run: |
-          $v = "1.0.1"
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target/release/stillvault.exe -DestinationPath "dist/StillVault-$v-x64-portable.zip" -Force
           Get-Item target/release/stillvault.exe, "dist/StillVault-$v-x64-portable.zip" | Select-Object Name, Length
@@ -56,8 +56,9 @@ jobs:
       - name: 安装 NSIS 并生成安装包
         shell: pwsh
         run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
           choco install nsis -y --no-progress
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.0.0 /DSRCEXE=target\release\stillvault.exe installer\stillvault.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DSRCEXE=target\release\stillvault.exe installer\stillvault.nsi
         continue-on-error: true
 
       - name: 上传产物

@@ -1,7 +1,7 @@
 # still-vault
 Offline, local-only password vault for Windows
 
-# 静匣 StillVault 1.0.5
+# 静匣 StillVault 1.0.6
 
 完全离线、只在本机运行的 Windows 桌面密码管理器。按「系统 → 环境 → 账号」三级模型组织凭据，所有内容用一个加密库文件保存；没有账号体系、没有云端、没有遥测、没有自动更新。
 
@@ -32,6 +32,9 @@ Offline, local-only password vault for Windows
 | F-17 | 关于与安全说明 | 版本/构建目标、离线声明、威胁模型、数据位置、SHA-256 指纹、许可证（MIT） |
 | F-18 | 托盘与关闭行为（1.0.4，1.0.5 修复唤起） | 最小化保留任务栏；关闭可配置为「直接退出」或「最小化到系统托盘」；托盘**左键单击 / 双击 / 菜单「显示主窗口」**均恢复窗口（最小化还原、置前聚焦）；托盘菜单：显示主窗口 / 退出静匣；托盘退出先锁定并清理剪贴板 |
 | F-19 | 应用图标（1.0.4） | 统一图标（盾 + 锁），多尺寸 .ico（16–256），窗口图标、exe 资源、安装包、快捷方式、便携包一致 |
+| F-20 | 账号表列宽重排（1.0.6） | 账号列按窗口宽按比例伸缩、地址列吸收余量；窗口变窄时自动隐藏地址列，「操作」列不再越出卡片 |
+| F-21 | 复制为新账号（1.0.6） | 账号行右键菜单 / 详情栏入口；继承用户名、角色、地址、端口、服务名、备注，**密码留空必填**；保存走同一事务，新记录紧随源记录 |
+| F-22 | 环境分组折叠（1.0.6） | 点击环境组头折叠/展开，会话内有效；搜索命中、新建、复制的目标环境自动展开；锁定后恢复全部展开 |
 
 V1.1+ 功能（标签、历史、回收站、明暗主题、便携模式、快速搜索窗、自定义字段）**未实现**，代码中没有预留假入口。
 
@@ -79,8 +82,8 @@ sudo apt install mingw-w64 nsis zip        # Debian/Ubuntu
 
 产物：
 
-- `dist/StillVault-1.0.5-x64-portable.zip`（便携版，解压即用）
-- `dist/StillVault-Setup-1.0.5-x64.exe`（NSIS 安装包，安装到 `Program Files\StillVault`）
+- `dist/StillVault-1.0.6-x64-portable.zip`（便携版，解压即用）
+- `dist/StillVault-Setup-1.0.6-x64.exe`（NSIS 安装包，安装到 `Program Files\StillVault`）
 
 首次联网 `cargo fetch` 后，可用 `CARGO_OFFLINE=1 ./scripts/build-windows.sh` 完全离线构建。
 

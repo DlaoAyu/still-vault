@@ -1,12 +1,8 @@
-use eframe::egui::{
-    self, Align, Color32, Layout, Margin, RichText, Rounding, Stroke, Vec2,
-};
+use eframe::egui::{self, Align, Color32, Layout, Margin, RichText, Rounding, Stroke, Vec2};
 use stillvault_core::backup;
 use stillvault_core::crypto::KdfParams;
 
-use crate::app::{
-    wipe, App, BackupTab, Dialog, PasswordMode, RestoreMode, Screen, ToastKind,
-};
+use crate::app::{wipe, App, BackupTab, Dialog, PasswordMode, RestoreMode, Screen, ToastKind};
 use crate::icons::Icon;
 use crate::platform;
 use crate::theme::*;
@@ -176,7 +172,12 @@ fn render_export(app: &mut App, ui: &mut egui::Ui) {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         crate::icons::icon(ui, Icon::CheckCircle, 18.0, SUCCESS_700);
-                        ui.label(RichText::new("备份已导出并校验").size(13.0).strong().color(SUCCESS_700));
+                        ui.label(
+                            RichText::new("备份已导出并校验")
+                                .size(13.0)
+                                .strong()
+                                .color(SUCCESS_700),
+                        );
                     });
                     ui.add_space(6.0);
                     widgets::kv_row(ui, "位置", &result.path.to_string_lossy());
@@ -478,6 +479,8 @@ pub fn restore_now(app: &mut App, mode: RestoreMode) {
         };
         app.backup.restored = Some(msg.clone());
         app.add_toast(msg, ToastKind::Success);
+        // 1.0.6（R4）：恢复后环境 UUID 全变，折叠集合整体复位为「全部展开」。
+        app.collapsed_envs.clear();
         app.select_defaults();
         app.ensure_selection_valid();
     } else {

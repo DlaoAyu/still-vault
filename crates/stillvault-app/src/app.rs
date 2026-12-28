@@ -8,8 +8,10 @@ use sha2::{Digest, Sha256};
 use stillvault_core::backup::{BackupExport, OpenedBackup};
 use stillvault_core::clipboard::{ClipLabel, ClipboardGuard};
 use stillvault_core::format::UnlockedVault;
-use stillvault_core::import::{ColumnMapping, CsvDocument, DuplicatePolicy, ImportPlan, ImportResult};
-use stillvault_core::model::{EnvPreset, SystemType, Vault};
+use stillvault_core::import::{
+    ColumnMapping, CsvDocument, DuplicatePolicy, ImportPlan, ImportResult,
+};
+use stillvault_core::model::{Account, EnvPreset, SystemType, Vault};
 use stillvault_core::store::{BackupEntry, FileLock, VaultStore};
 use stillvault_core::throttle::Throttle;
 use stillvault_core::VaultError;
@@ -102,6 +104,42 @@ impl Selection {
         self.system = Some(id);
         self.env = None;
         self.account = None;
+    }
+}
+
+/// 1.0.6（R4）：环境分组折叠状态（会话内有效）。
+///
+/// 空集 = 全部展开（默认态零成本）；键是环境 UUID，天然按系统隔离；
+/// 只活在内存里，不写 `config.json`、不写库、不跨进程。
+#[derive(Default, Debug, Clone)]
+pub struct CollapsedEnvs(std::collections::HashSet<Uuid>);
+
+impl CollapsedEnvs {
+    pub fn is_collapsed(&self, env: Uuid) -> bool {
+        self.0.contains(&env)
+    }
+
+    /// 切换并返回切换后的折叠状态（`true` = 已折叠）。
+    pub fn toggle(&mut self, env: Uuid) -> bool {
+        if self.0.remove(&env) {
+            false
+        } else {
+            self.0.insert(env);
+            true
+        }
+    }
+
+    /// 展开指定环境。也用于删除环境后清理悬空键，以及恢复备份后逐个清理。
+    ///
+    /// 选中账号（搜索 / 新建 / 复制落点）、删除环境、恢复备份都收口到这里，
+    /// 保证「自动展开目标环境」只有一处实现（AC-R4-09 / R4-10）。
+    pub fn expand(&mut self, env: Uuid) {
+        self.0.remove(&env);
+    }
+
+    /// 锁定 / 覆盖恢复：环境 UUID 全部失效，一次性复位为「全部展开」。
+    pub fn clear(&mut self) {
+        self.0.clear();
     }
 }
 
@@ -363,6 +401,9 @@ pub enum Dialog {
         system_id: Uuid,
         env_id: Uuid,
         edit: Option<Uuid>,
+        /// 1.0.6（R3）：复制来源账号。`Some` 时标题/副标题/提示条/初始焦点走复制分支，
+        /// 保存仍走「新增」路径（`edit` 恒 `None`），源记录零改动。
+        copy_from: Option<Uuid>,
         username: String,
         password: String,
         show_pw: bool,
@@ -374,6 +415,8 @@ pub enum Dialog {
         service_name: String,
         error: String,
         dirty: bool,
+        /// 1.0.6（R3）：用户名首帧「聚焦并全选」的一次性标志。
+        focus_pending: bool,
     },
     DeleteSystem {
         id: Uuid,
@@ -412,7 +455,85 @@ impl Dialog {
             _ => false,
         }
     }
+
+    /// 1.0.6（R3）：由源账号派生「复制为新账号」对话框。
+    ///
+    /// - `edit` 恒为 `None`：保存走新增分支，源记录任何字段都不被覆盖（R-10）；
+    /// - 密码恒为空串：复制流程**不解密**源密码，`open_password` 不被调用（R-11）；
+    /// - `dirty` 为 `false`：预填不算「未保存的修改」，Esc 关闭不弹放弃确认。
+    pub fn account_copy(source: &Account, system_id: Uuid, env_id: Uuid) -> Dialog {
+        let p = prefill_from(source);
+        Dialog::AccountForm {
+            system_id,
+            env_id,
+            edit: None,
+            copy_from: Some(source.id),
+            username: p.username,
+            password: String::new(),
+            show_pw: false,
+            url: p.url,
+            port: p.port,
+            notes: p.notes,
+            role: p.role,
+            service_name: p.service_name,
+            error: String::new(),
+            dirty: false,
+            focus_pending: true,
+        }
+    }
 }
+
+/// 1.0.6（R3）：复制账号的预填字段。
+///
+/// 刻意不含密码：复制流程只继承「可见信息」，密码由用户在对话框里重新输入或生成。
+pub struct AccountPrefill {
+    pub username: String,
+    pub role: String,
+    pub url: String,
+    pub port: String,
+    pub service_name: String,
+    pub notes: String,
+}
+
+/// 从源账号取预填值：原样继承（除保存时的 trim 外不做任何改写）。
+pub fn prefill_from(source: &Account) -> AccountPrefill {
+    AccountPrefill {
+        username: source.username.clone(),
+        role: source.role.clone(),
+        url: source.url.clone(),
+        port: source.port.map(|p| p.to_string()).unwrap_or_default(),
+        service_name: source.service_name.clone(),
+        notes: source.notes.clone(),
+    }
+}
+
+/// 1.0.6（R3）：副本在同环境内的插入位置——紧随源记录；跨环境（目标环境里
+/// 找不到源账号）追加到末尾。
+pub fn copy_insert_index(accounts: &[Account], source: Option<Uuid>) -> usize {
+    source
+        .and_then(|id| accounts.iter().position(|a| a.id == id))
+        .map(|pos| pos + 1)
+        .unwrap_or(accounts.len())
+}
+
+/// 1.0.6（R3）：目标环境内是否已存在「用户名 + 地址 + 端口」相同的账号。
+///
+/// 只用于把 Toast 换成提示文案，不拦截保存、不弹确认框（AC-R3-15）。
+pub fn duplicate_account_exists(
+    accounts: &[Account],
+    username: &str,
+    url: &str,
+    port: Option<u16>,
+) -> bool {
+    accounts
+        .iter()
+        .any(|a| a.username == username && a.url == url && a.port == port)
+}
+
+/// 1.0.6（R3）文案（UI-SPEC §12）。
+pub const TOAST_ACCOUNT_COPIED: &str = "账号已复制并保存";
+pub const TOAST_ACCOUNT_COPIED_DUP: &str = "账号已复制并保存。注意：同一环境下已有相同用户名与地址";
+pub const ERR_ENV_MISSING: &str = "所属环境已不存在，请重新选择环境";
 
 pub struct App {
     pub cfg: AppConfig,
@@ -429,6 +550,8 @@ pub struct App {
     pub unlock: UnlockState,
     pub recovery: RecoveryState,
     pub selection: Selection,
+    /// 1.0.6（R4）：会话内环境折叠集合，空集即全部展开。
+    pub collapsed_envs: CollapsedEnvs,
     pub dialog: Option<Dialog>,
     pub pending_dialog: Option<Box<Dialog>>,
     pub close_requested: bool,
@@ -501,9 +624,10 @@ impl App {
             Screen::Init
         };
         if existed {
-            match store.read().and_then(|b| {
-                stillvault_core::format::inspect(&b).map(|_| ())
-            }) {
+            match store
+                .read()
+                .and_then(|b| stillvault_core::format::inspect(&b).map(|_| ()))
+            {
                 Ok(_) => {}
                 Err(e) => {
                     recovery.reason = e.to_string();
@@ -538,6 +662,7 @@ impl App {
             unlock,
             recovery,
             selection: Selection::default(),
+            collapsed_envs: CollapsedEnvs::default(),
             dialog: None,
             pending_dialog: None,
             close_requested: false,
@@ -585,11 +710,8 @@ impl App {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "stillvault-smoke-{}-{}",
-            std::process::id(),
-            stamp
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("stillvault-smoke-{}-{}", std::process::id(), stamp));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         self.smoke_dir = Some(dir.clone());
         let path = dir.join("vault.svvault");
@@ -612,7 +734,12 @@ impl App {
         let dek = *unlocked.dek;
         let now = stillvault_core::model::now_unix();
         let mut dummy = |name: &str, env: &str, user: &str, pw: &str| {
-            (name.to_string(), env.to_string(), user.to_string(), pw.to_string())
+            (
+                name.to_string(),
+                env.to_string(),
+                user.to_string(),
+                pw.to_string(),
+            )
         };
         let sys_defs = [
             dummy("订单库 MySQL", "生产", "app_rw", "Smoke#Prod-2026"),
@@ -688,8 +815,12 @@ impl App {
             let aid = Uuid::new_v4();
             let sealed = stillvault_core::secrets::seal_password(&dek, aid, pw)
                 .map_err(|e| e.to_string())?;
-            unlocked.vault.find_environment_mut(eid).unwrap().accounts.push(
-                stillvault_core::model::Account {
+            unlocked
+                .vault
+                .find_environment_mut(eid)
+                .unwrap()
+                .accounts
+                .push(stillvault_core::model::Account {
                     id: aid,
                     username: user.clone(),
                     role: "冒烟测试角色".into(),
@@ -707,13 +838,10 @@ impl App {
                     password_updated_at: now,
                     created_at: now,
                     updated_at: now,
-                },
-            );
+                });
         }
         let bytes = unlocked.serialize().map_err(|e| e.to_string())?;
-        store
-            .overwrite(&bytes)
-            .map_err(|e| e.to_string())?;
+        store.overwrite(&bytes).map_err(|e| e.to_string())?;
         self.vault_path = path.clone();
         self.store = Some(store);
         self.throttle = Some(Throttle::for_vault(&path));
@@ -796,7 +924,10 @@ impl App {
         let system = v
             .systems
             .iter()
-            .find(|s| Some(s.system_type) == self.selection.type_filter || self.selection.type_filter.is_none())
+            .find(|s| {
+                Some(s.system_type) == self.selection.type_filter
+                    || self.selection.type_filter.is_none()
+            })
             .or_else(|| v.systems.first());
         self.selection.system = system.map(|s| s.id);
         self.selection.env = system.and_then(|s| s.environments.first().map(|e| e.id));
@@ -830,6 +961,9 @@ impl App {
             self.selection.system = Some(sid);
             self.selection.env = Some(eid);
             self.selection.account = Some(id);
+            // 1.0.6（R4-09）：搜索 / 新建 / 复制的全部选中路径都收口到这里，
+            // 目标环境若被折叠则自动展开，避免「选中了却看不见」。
+            self.collapsed_envs.expand(eid);
             self.clear_reveal();
         }
     }
@@ -837,7 +971,10 @@ impl App {
     pub fn ensure_selection_valid(&mut self) {
         let (system_ok, env_ok, account_ok) = match self.vault() {
             Some(v) => (
-                self.selection.system.and_then(|id| v.find_system(id)).is_some(),
+                self.selection
+                    .system
+                    .and_then(|id| v.find_system(id))
+                    .is_some(),
                 self.selection
                     .env
                     .and_then(|id| v.find_environment(id))
@@ -865,12 +1002,7 @@ impl App {
 
     // ---------- 会话 ----------
 
-    pub fn open_session(
-        &mut self,
-        unlocked: UnlockedVault,
-        lock_file: FileLock,
-        path: PathBuf,
-    ) {
+    pub fn open_session(&mut self, unlocked: UnlockedVault, lock_file: FileLock, path: PathBuf) {
         self.vault_path = path.clone();
         self.cfg.set_vault(&path);
         self.store = Some(VaultStore::new(path.clone()));
@@ -882,10 +1014,7 @@ impl App {
         self.lock_reason = None;
         self.last_activity_at = Instant::now();
         self.last_saved_at = None;
-        self.vault_sha = self
-            .store
-            .as_ref()
-            .and_then(|s| s.file_sha256().ok());
+        self.vault_sha = self.store.as_ref().and_then(|s| s.file_sha256().ok());
         self.unlock.password.clear();
         self.unlock.error.clear();
         self.unlock.busy = false;
@@ -924,6 +1053,8 @@ impl App {
         wipe(&mut self.change_pw.confirm);
         self.dialog = None;
         self.pending_dialog = None;
+        // 1.0.6（R4-08）：手动 / 自动 / Ctrl+L 三条锁定路径共用此处，折叠态一并复位。
+        self.collapsed_envs.clear();
         self.generator = None;
         self.search.query.clear();
         self.search.results = Default::default();
@@ -1043,11 +1174,7 @@ impl App {
 
     pub fn enter_recovery(&mut self, reason: String) {
         self.recovery.reason = reason;
-        self.recovery.backups = self
-            .store
-            .as_ref()
-            .map(|s| s.backups())
-            .unwrap_or_default();
+        self.recovery.backups = self.store.as_ref().map(|s| s.backups()).unwrap_or_default();
         if self.recovery.selected.is_none() {
             self.recovery.selected = self.recovery.backups.first().map(|b| b.index);
         }
@@ -1081,7 +1208,10 @@ impl App {
                 true
             }
             Err(e) => {
-                self.add_toast(format!("保存失败，库未做任何更改：{}", e), ToastKind::Danger);
+                self.add_toast(
+                    format!("保存失败，库未做任何更改：{}", e),
+                    ToastKind::Danger,
+                );
                 false
             }
         }
@@ -1109,7 +1239,9 @@ impl App {
 
     /// 删除系统（R-01）：事务式落盘，成功后重置选中项。
     pub fn delete_system_now(&mut self, id: Uuid) -> bool {
-        if !self.commit_update("删除系统前备份", |u| u.vault.remove_system(id).map(|_| ())) {
+        if !self.commit_update("删除系统前备份", |u| {
+            u.vault.remove_system(id).map(|_| ())
+        }) {
             return false;
         }
         self.selection.system = None;
@@ -1128,6 +1260,8 @@ impl App {
         self.selection.env = None;
         self.selection.account = None;
         self.ensure_selection_valid();
+        // 1.0.6（R4）：清掉悬空键，避免同 UUID 复用时误折叠。
+        self.collapsed_envs.expand(env_id);
         self.add_toast("环境已删除，已自动生成快照备份", ToastKind::Success);
         true
     }
@@ -1157,7 +1291,8 @@ impl App {
                 let guard =
                     ClipboardGuard::new(ClipLabel::Password, &pw, seconds, platform::now_ms());
                 // 1.0.5（R-05）：到期清除交给独立线程，与 UI 是否重绘无关。
-                self.clip_timer.arm(guard.digest, seconds, platform::now_ms());
+                self.clip_timer
+                    .arm(guard.digest, seconds, platform::now_ms());
                 self.clipboard = Some(guard);
                 if seconds == 0 {
                     self.add_toast(
@@ -1188,8 +1323,10 @@ impl App {
             return;
         }
         let seconds = self.clipboard_seconds();
-        let guard = ClipboardGuard::new(ClipLabel::Username, &username, seconds, platform::now_ms());
-        self.clip_timer.arm(guard.digest, seconds, platform::now_ms());
+        let guard =
+            ClipboardGuard::new(ClipLabel::Username, &username, seconds, platform::now_ms());
+        self.clip_timer
+            .arm(guard.digest, seconds, platform::now_ms());
         self.clipboard = Some(guard);
         if seconds == 0 {
             self.add_toast("用户名已复制。剪贴板自动清除已关闭。", ToastKind::Danger);
@@ -1215,7 +1352,8 @@ impl App {
         }
         let seconds = self.clipboard_seconds();
         let guard = ClipboardGuard::new(label, &text, seconds, platform::now_ms());
-        self.clip_timer.arm(guard.digest, seconds, platform::now_ms());
+        self.clip_timer
+            .arm(guard.digest, seconds, platform::now_ms());
         self.clipboard = Some(guard);
         if seconds == 0 {
             self.add_toast(
@@ -1283,7 +1421,11 @@ impl App {
     // ---------- Toast ----------
 
     pub fn add_toast(&mut self, text: impl Into<String>, kind: ToastKind) {
-        let secs = if matches!(kind, ToastKind::Danger) { 5 } else { 3 };
+        let secs = if matches!(kind, ToastKind::Danger) {
+            5
+        } else {
+            3
+        };
         self.toasts.push(Toast {
             text: text.into(),
             kind,
@@ -1488,9 +1630,7 @@ impl App {
                 i.modifiers.ctrl && i.key_pressed(Key::F),
                 i.modifiers.ctrl && i.key_pressed(Key::N),
                 i.modifiers.ctrl && i.key_pressed(Key::G),
-                i.events
-                    .iter()
-                    .any(|e| matches!(e, egui::Event::Copy)),
+                i.events.iter().any(|e| matches!(e, egui::Event::Copy)),
                 i.modifiers.shift,
                 i.key_pressed(Key::Escape),
             )
@@ -1571,7 +1711,12 @@ impl App {
                 .map(|(_, e)| (e.name.clone(), e.preset, e.host.clone(), e.notes.clone()))
                 .unwrap_or_default()
         } else {
-            (String::new(), EnvPreset::Custom, String::new(), String::new())
+            (
+                String::new(),
+                EnvPreset::Custom,
+                String::new(),
+                String::new(),
+            )
         };
         self.dialog = Some(Dialog::EnvForm {
             system_id,
@@ -1587,64 +1732,66 @@ impl App {
     }
 
     pub fn open_account_form(&mut self, system_id: Uuid, env_id: Uuid, edit: Option<Uuid>) {
-        let (username, password, url, port, notes, role, service_name, show_pw) = if let Some(id) = edit {
-            let dek = self.unlocked.as_ref().map(|u| *u.dek);
-            let (a, env_name) = self
-                .vault()
-                .and_then(|v| v.find_account(id))
-                .map(|(_, e, a)| (a.clone(), e.name.clone()))
-                .unwrap_or_else(|| {
-                    (
-                        stillvault_core::model::Account {
-                            id,
-                            username: String::new(),
-                            role: String::new(),
-                            service_name: String::new(),
-                            password: stillvault_core::secrets::SealedSecret::empty(),
-                            url: String::new(),
-                            port: None,
-                            notes: String::new(),
-                            strength: 0,
-                            password_updated_at: 0,
-                            created_at: 0,
-                            updated_at: 0,
-                        },
-                        String::new(),
-                    )
-                });
-            let _ = env_name;
-            let pw = match dek {
-                Some(dek) => stillvault_core::secrets::open_password(&dek, id, &a.password)
-                    .map(|p| p.to_string())
-                    .unwrap_or_default(),
-                None => String::new(),
+        let (username, password, url, port, notes, role, service_name, show_pw) =
+            if let Some(id) = edit {
+                let dek = self.unlocked.as_ref().map(|u| *u.dek);
+                let (a, env_name) = self
+                    .vault()
+                    .and_then(|v| v.find_account(id))
+                    .map(|(_, e, a)| (a.clone(), e.name.clone()))
+                    .unwrap_or_else(|| {
+                        (
+                            stillvault_core::model::Account {
+                                id,
+                                username: String::new(),
+                                role: String::new(),
+                                service_name: String::new(),
+                                password: stillvault_core::secrets::SealedSecret::empty(),
+                                url: String::new(),
+                                port: None,
+                                notes: String::new(),
+                                strength: 0,
+                                password_updated_at: 0,
+                                created_at: 0,
+                                updated_at: 0,
+                            },
+                            String::new(),
+                        )
+                    });
+                let _ = env_name;
+                let pw = match dek {
+                    Some(dek) => stillvault_core::secrets::open_password(&dek, id, &a.password)
+                        .map(|p| p.to_string())
+                        .unwrap_or_default(),
+                    None => String::new(),
+                };
+                (
+                    a.username,
+                    pw,
+                    a.url,
+                    a.port.map(|p| p.to_string()).unwrap_or_default(),
+                    a.notes,
+                    a.role,
+                    a.service_name,
+                    false,
+                )
+            } else {
+                (
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    false,
+                )
             };
-            (
-                a.username,
-                pw,
-                a.url,
-                a.port.map(|p| p.to_string()).unwrap_or_default(),
-                a.notes,
-                a.role,
-                a.service_name,
-                false,
-            )
-        } else {
-            (
-                String::new(),
-                String::new(),
-                String::new(),
-                String::new(),
-                String::new(),
-                String::new(),
-                String::new(),
-                false,
-            )
-        };
         self.dialog = Some(Dialog::AccountForm {
             system_id,
             env_id,
             edit,
+            copy_from: None,
             username,
             password,
             show_pw,
@@ -1655,8 +1802,24 @@ impl App {
             service_name,
             error: String::new(),
             dirty: false,
+            focus_pending: false,
         });
         self.clear_reveal();
+    }
+
+    /// 1.0.6（R3）：打开「复制为新账号」对话框。
+    ///
+    /// 与 `open_account_form` 分开实现，**不经过** `open_password`：
+    /// 密码字段以空串起手，用户在对话框内重新输入（密码必填）。
+    pub fn open_account_copy_form(&mut self, source: Uuid) {
+        let found = self
+            .vault()
+            .and_then(|v| v.find_account(source))
+            .map(|(s, e, a)| (s.id, e.id, a.clone()));
+        if let Some((sid, eid, account)) = found {
+            self.dialog = Some(Dialog::account_copy(&account, sid, eid));
+            self.clear_reveal();
+        }
     }
 
     pub fn open_generator(&mut self, source: GeneratorSource) {
@@ -1692,7 +1855,9 @@ impl App {
                 ui.set_width(380.0);
                 for t in self.toasts.iter().rev().take(3) {
                     let (icon_kind, icon_color) = match t.kind {
-                        ToastKind::Success => (Icon::CheckCircle, Color32::from_rgb(0x8F, 0xD9, 0xC7)),
+                        ToastKind::Success => {
+                            (Icon::CheckCircle, Color32::from_rgb(0x8F, 0xD9, 0xC7))
+                        }
                         ToastKind::Danger => (Icon::Alert, Color32::from_rgb(0xFF, 0xB4, 0xA8)),
                         ToastKind::Info => (Icon::Info, Color32::from_rgb(0xD5, 0xDD, 0xDA)),
                     };
@@ -1703,7 +1868,8 @@ impl App {
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 9.0;
-                                let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
+                                let (r, _) =
+                                    ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
                                 paint(ui.painter(), r, icon_kind, icon_color);
                                 ui.add(
                                     egui::Label::new(
@@ -1758,7 +1924,10 @@ impl App {
                             .inner_margin(egui::Margin::symmetric(8.0, 2.0))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    let (r, _) = ui.allocate_exact_size(Vec2::splat(13.0), egui::Sense::hover());
+                                    let (r, _) = ui.allocate_exact_size(
+                                        Vec2::splat(13.0),
+                                        egui::Sense::hover(),
+                                    );
                                     paint(ui.painter(), r, Icon::Shield, BRAND_700);
                                     ui.label(RichText::new("完全离线").size(11.0).color(BRAND_700));
                                 });
@@ -1771,7 +1940,9 @@ impl App {
                                     .rounding(Rounding::same(999.0))
                                     .inner_margin(egui::Margin::symmetric(8.0, 2.0))
                                     .show(ui, |ui| {
-                                        ui.label(RichText::new("不自动清除").size(11.0).color(WARN_700));
+                                        ui.label(
+                                            RichText::new("不自动清除").size(11.0).color(WARN_700),
+                                        );
                                     });
                             } else {
                                 let remain = g.remaining_seconds(platform::now_ms());
@@ -1782,7 +1953,10 @@ impl App {
                                     .inner_margin(egui::Margin::symmetric(8.0, 2.0))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
-                                            let (r, _) = ui.allocate_exact_size(Vec2::splat(12.0), egui::Sense::hover());
+                                            let (r, _) = ui.allocate_exact_size(
+                                                Vec2::splat(12.0),
+                                                egui::Sense::hover(),
+                                            );
                                             paint(ui.painter(), r, Icon::Clock, BRAND_700);
                                             ui.label(
                                                 RichText::new(format!("{} 秒后清除剪贴板", remain))
@@ -1794,7 +1968,8 @@ impl App {
                             }
                         }
                         if !self.locked {
-                            if icon_button(ui, Icon::Lock, "立即锁定 (Ctrl+L)", true).activated {
+                            if icon_button(ui, Icon::Lock, "立即锁定 (Ctrl+L)", true).activated
+                            {
                                 self.lock_now(LockReason::Manual);
                             }
                         }
@@ -1830,13 +2005,25 @@ impl App {
                     if resp.gained_focus() {
                         self.open_search();
                     }
-                    if crate::widgets::button(ui, "新建系统", crate::widgets::BtnKind::Primary, true, 96.0)
-                        .clicked()
+                    if crate::widgets::button(
+                        ui,
+                        "新建系统",
+                        crate::widgets::BtnKind::Primary,
+                        true,
+                        96.0,
+                    )
+                    .clicked()
                     {
                         self.open_system_form(None);
                     }
-                    if crate::widgets::button(ui, "生成密码", crate::widgets::BtnKind::Secondary, true, 84.0)
-                        .clicked()
+                    if crate::widgets::button(
+                        ui,
+                        "生成密码",
+                        crate::widgets::BtnKind::Secondary,
+                        true,
+                        84.0,
+                    )
+                    .clicked()
                     {
                         self.open_generator(GeneratorSource::Standalone);
                     }
@@ -2097,8 +2284,7 @@ mod tests {
     fn delete_account_persists_before_commit() {
         let dir = std::env::temp_dir().join(format!("sv-del-ok-{}", Uuid::new_v4()));
         let (store, mut u, account_id) = seeded_store(&dir);
-        let bytes =
-            delete_account_transactional(&mut u, &store, account_id, "单元测试").unwrap();
+        let bytes = delete_account_transactional(&mut u, &store, account_id, "单元测试").unwrap();
         assert!(u.vault.find_account(account_id).is_none(), "内存应已删除");
         let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
         assert!(
@@ -2132,8 +2318,7 @@ mod tests {
     /// S-05：DEK 由 Zeroizing 持有；显式 wipe 会清空字符串。
     #[test]
     fn dek_is_zeroizing_and_wipe_clears_buffers() {
-        let (_bytes, u) =
-            stillvault_core::format::create("pw", "临时库", test_kdf(), 0).unwrap();
+        let (_bytes, u) = stillvault_core::format::create("pw", "临时库", test_kdf(), 0).unwrap();
         let dek: &Zeroizing<[u8; stillvault_core::crypto::KEY_LEN]> = &u.dek;
         assert_eq!(dek.len(), 32, "DEK 应为 32 字节并由 Zeroizing 包裹");
         let mut secret = String::from("StillVault-Demo-2026!");
@@ -2147,8 +2332,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sv-delsys-ok-{}", Uuid::new_v4()));
         let (store, mut u, _account_id) = seeded_store(&dir);
         let system_id = u.vault.systems[0].id;
-        let bytes =
-            delete_system_transactional(&mut u, &store, system_id, "单元测试").unwrap();
+        let bytes = delete_system_transactional(&mut u, &store, system_id, "单元测试").unwrap();
         assert!(u.vault.systems.is_empty(), "内存中的系统应已删除");
         let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
         assert!(reopened.vault.systems.is_empty(), "落盘内容应已删除系统");
@@ -2180,9 +2364,8 @@ mod tests {
         let (store, mut u, _account_id) = seeded_store(&dir);
         let system_id = u.vault.systems[0].id;
         let env_id = u.vault.systems[0].environments[0].id;
-        let bytes =
-            delete_environment_transactional(&mut u, &store, system_id, env_id, "单元测试")
-                .unwrap();
+        let bytes = delete_environment_transactional(&mut u, &store, system_id, env_id, "单元测试")
+            .unwrap();
         assert!(
             u.vault.systems[0].environments.is_empty(),
             "内存中的环境应已删除"
@@ -2251,8 +2434,7 @@ mod tests {
         });
         assert!(ok.is_ok(), "可写时应成功");
         assert_eq!(u.vault.systems[0].name, "改过的名字");
-        let reopened =
-            stillvault_core::format::unlock(&store.read().unwrap(), "pw-test").unwrap();
+        let reopened = stillvault_core::format::unlock(&store.read().unwrap(), "pw-test").unwrap();
         assert_eq!(reopened.vault.systems[0].name, "改过的名字");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2284,8 +2466,19 @@ mod tests {
             u.vault.move_account_to_env(account_id, new_env)
         })
         .unwrap();
-        assert_eq!(u.vault.find_environment(original_env).unwrap().1.accounts.len(), 0);
-        assert_eq!(u.vault.find_environment(new_env).unwrap().1.accounts.len(), 1);
+        assert_eq!(
+            u.vault
+                .find_environment(original_env)
+                .unwrap()
+                .1
+                .accounts
+                .len(),
+            0
+        );
+        assert_eq!(
+            u.vault.find_environment(new_env).unwrap().1.accounts.len(),
+            1
+        );
 
         let reopened = stillvault_core::format::unlock(&bytes, "pw-test").unwrap();
         let (_, env, acc) = reopened.vault.find_account(account_id).unwrap();
@@ -2371,6 +2564,236 @@ mod tests {
         assert_eq!(sel.system, Some(new_id));
         assert_eq!(sel.env, None, "新建系统后不得保留旧环境");
         assert_eq!(sel.account, None, "新建系统后不得保留旧账号详情");
+    }
+
+    // ---------- 1.0.6 · R3 复制账号 ----------
+
+    fn sample_account(id: Uuid) -> Account {
+        Account {
+            id,
+            username: "app_rw".into(),
+            role: "应用读写".into(),
+            service_name: "ORCLPDB1".into(),
+            password: stillvault_core::secrets::seal_password(
+                &[0u8; stillvault_core::crypto::KEY_LEN],
+                id,
+                "s3cret",
+            )
+            .unwrap(),
+            url: "db-prod-01.corp.internal".into(),
+            port: Some(3306),
+            notes: "仅内网".into(),
+            strength: 3,
+            password_updated_at: 100,
+            created_at: 100,
+            updated_at: 200,
+        }
+    }
+
+    /// AC-R3-04：预填只继承可见字段，端口转文本；返回结构里没有密码。
+    #[test]
+    fn copy_prefill_inherits_visible_fields() {
+        let src = sample_account(Uuid::new_v4());
+        let p = prefill_from(&src);
+        assert_eq!(p.username, "app_rw");
+        assert_eq!(p.role, "应用读写");
+        assert_eq!(p.url, "db-prod-01.corp.internal");
+        assert_eq!(p.port, "3306");
+        assert_eq!(p.service_name, "ORCLPDB1");
+        assert_eq!(p.notes, "仅内网");
+    }
+
+    /// AC-R3-04 / R-11：端口为空时预填空串（不做「0 端口」特殊处理）。
+    #[test]
+    fn copy_prefill_empty_port_stays_empty() {
+        let mut src = sample_account(Uuid::new_v4());
+        src.port = None;
+        assert_eq!(prefill_from(&src).port, "");
+    }
+
+    /// AC-R3-04 / R-10 / R-11：复制对话框 edit 为空、密码为空、dirty=false。
+    #[test]
+    fn copy_dialog_starts_clean_with_empty_password() {
+        let src = sample_account(Uuid::new_v4());
+        let source_id = src.id;
+        let sid = Uuid::new_v4();
+        let eid = Uuid::new_v4();
+        let dlg = Dialog::account_copy(&src, sid, eid);
+        match &dlg {
+            Dialog::AccountForm {
+                edit,
+                copy_from,
+                username,
+                password,
+                url,
+                port,
+                notes,
+                role,
+                service_name,
+                dirty,
+                focus_pending,
+                system_id,
+                env_id,
+                ..
+            } => {
+                assert!(edit.is_none(), "复制必须走新增分支，不得覆盖源记录（R-10）");
+                assert_eq!(*copy_from, Some(source_id));
+                assert_eq!(*system_id, sid);
+                assert_eq!(*env_id, eid);
+                assert_eq!(username, "app_rw");
+                assert!(password.is_empty(), "密码不得从源账号带出（R-11）");
+                assert_eq!(url, "db-prod-01.corp.internal");
+                assert_eq!(port, "3306");
+                assert_eq!(notes, "仅内网");
+                assert_eq!(role, "应用读写");
+                assert_eq!(service_name, "ORCLPDB1");
+                assert!(!dirty, "预填不算未保存的修改");
+                assert!(focus_pending, "首帧应聚焦并全选用户名");
+            }
+            _ => panic!("应为账号表单"),
+        }
+    }
+
+    /// AC-R3-10：构造复制对话框不会改动源账号任何字段。
+    #[test]
+    fn copy_dialog_leaves_source_untouched() {
+        let src = sample_account(Uuid::new_v4());
+        let before = serde_json::to_string(&src).unwrap();
+        let _ = Dialog::account_copy(&src, Uuid::new_v4(), Uuid::new_v4());
+        assert_eq!(before, serde_json::to_string(&src).unwrap());
+    }
+
+    /// AC-R3-09：同环境插入到源账号紧随其后。
+    #[test]
+    fn copy_insert_index_right_after_source() {
+        let a = sample_account(Uuid::new_v4());
+        let b = sample_account(Uuid::new_v4());
+        let c = sample_account(Uuid::new_v4());
+        let list = vec![a.clone(), b.clone(), c.clone()];
+        assert_eq!(copy_insert_index(&list, Some(a.id)), 1);
+        assert_eq!(copy_insert_index(&list, Some(b.id)), 2);
+        assert_eq!(copy_insert_index(&list, Some(c.id)), 3);
+    }
+
+    /// AC-R3-12 / R-14：跨环境（目标环境里没有源账号）追加到末尾。
+    #[test]
+    fn copy_insert_index_appends_cross_env() {
+        let a = sample_account(Uuid::new_v4());
+        let b = sample_account(Uuid::new_v4());
+        let list = vec![a, b];
+        assert_eq!(copy_insert_index(&list, Some(Uuid::new_v4())), 2);
+        assert_eq!(copy_insert_index(&list, None), 2);
+        assert_eq!(copy_insert_index(&[], Some(Uuid::new_v4())), 0);
+    }
+
+    /// AC-R3-15：同环境「用户名 + 地址 + 端口」完全相同才算疑似重复（只提示、不拦截）。
+    #[test]
+    fn duplicate_account_detection() {
+        let a = sample_account(Uuid::new_v4());
+        let list = vec![a.clone()];
+        assert!(duplicate_account_exists(
+            &list,
+            "app_rw",
+            "db-prod-01.corp.internal",
+            Some(3306)
+        ));
+        assert!(!duplicate_account_exists(
+            &list,
+            "app_ro",
+            "db-prod-01.corp.internal",
+            Some(3306)
+        ));
+        assert!(!duplicate_account_exists(
+            &list,
+            "app_rw",
+            "db-prod-02.corp.internal",
+            Some(3306)
+        ));
+        assert!(!duplicate_account_exists(
+            &list,
+            "app_rw",
+            "db-prod-01.corp.internal",
+            Some(3307)
+        ));
+    }
+
+    /// §12 文案表：复制成功与疑似重复的 Toast 文案逐字一致。
+    #[test]
+    fn copy_toast_wording() {
+        assert_eq!(TOAST_ACCOUNT_COPIED, "账号已复制并保存");
+        assert_eq!(
+            TOAST_ACCOUNT_COPIED_DUP,
+            "账号已复制并保存。注意：同一环境下已有相同用户名与地址"
+        );
+        assert_eq!(ERR_ENV_MISSING, "所属环境已不存在，请重新选择环境");
+    }
+
+    // ---------- 1.0.6 · R4 环境折叠 ----------
+
+    /// AC-R4-01：空集 = 全部展开（默认态零成本）。
+    #[test]
+    fn collapse_defaults_to_expanded() {
+        let set = CollapsedEnvs::default();
+        assert!(!set.is_collapsed(Uuid::new_v4()));
+        assert!(!set.is_collapsed(Uuid::new_v4()));
+    }
+
+    /// AC-R4-02 / 05：点击切换，再次点击展开。
+    #[test]
+    fn collapse_toggle_roundtrip() {
+        let mut set = CollapsedEnvs::default();
+        let eid = Uuid::new_v4();
+        assert!(set.toggle(eid), "首次点击应折叠");
+        assert!(set.is_collapsed(eid));
+        assert!(!set.toggle(eid), "再次点击应展开");
+        assert!(!set.is_collapsed(eid));
+    }
+
+    /// AC-R4-07：按环境 UUID 隔离——折叠一个环境不影响同系统其它环境。
+    #[test]
+    fn collapse_is_per_environment() {
+        let mut set = CollapsedEnvs::default();
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        set.toggle(a);
+        assert!(set.is_collapsed(a));
+        assert!(!set.is_collapsed(b), "其它环境应保持展开");
+    }
+
+    /// AC-R4-09 / 10 / R3-14：选中账号、复制落点都会展开目标环境。
+    #[test]
+    fn collapse_auto_expands_target_env() {
+        let mut set = CollapsedEnvs::default();
+        let eid = Uuid::new_v4();
+        set.toggle(eid);
+        set.expand(eid);
+        assert!(!set.is_collapsed(eid), "目标环境必须自动展开");
+        // 展开一个未折叠的环境是幂等操作。
+        set.expand(eid);
+        assert!(!set.is_collapsed(eid));
+    }
+
+    /// AC-R4-07：新环境不在集合内 → 默认展开。
+    #[test]
+    fn collapse_new_env_is_expanded() {
+        let mut set = CollapsedEnvs::default();
+        set.toggle(Uuid::new_v4());
+        assert!(!set.is_collapsed(Uuid::new_v4()));
+    }
+
+    /// AC-R4-08 / R-12：锁定（手动 / 自动 / Ctrl+L 共用 lock_now）后全部复位。
+    #[test]
+    fn collapse_clears_on_lock() {
+        let mut set = CollapsedEnvs::default();
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        set.toggle(a);
+        set.toggle(b);
+        assert!(set.is_collapsed(a) && set.is_collapsed(b));
+        set.clear();
+        assert!(
+            !set.is_collapsed(a) && !set.is_collapsed(b),
+            "锁定后应恢复为全部展开"
+        );
     }
 }
 
