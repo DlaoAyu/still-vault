@@ -45,21 +45,51 @@ jobs:
           cargo build --release --locked --features console -p stillvault-app
           ./target/release/stillvault.exe --smoke --hold-secs 3
 
-      - name: 打包便携版
+      - name: 读取并校验版本号（唯一来源：Cargo.toml）
         shell: pwsh
         run: |
           $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
+          if (-not $v) { throw "无法从 Cargo.toml 读取版本号" }
+          if ($v -ne "1.0.6") { Write-Warning "版本号为 $v（预期 1.0.6，发版前请确认）" }
+          "STILLVAULT_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "构建版本：$v"
+
+      - name: 打包便携版
+        shell: pwsh
+        run: |
+          $v = $env:STILLVAULT_VERSION
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target/release/stillvault.exe -DestinationPath "dist/StillVault-$v-x64-portable.zip" -Force
           Get-Item target/release/stillvault.exe, "dist/StillVault-$v-x64-portable.zip" | Select-Object Name, Length
 
       - name: 安装 NSIS 并生成安装包
         shell: pwsh
+        # QA-1604：安装包是发布产物，makensis 失败必须让任务失败（不再 continue-on-error）。
         run: |
-          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
+          $v = $env:STILLVAULT_VERSION
           choco install nsis -y --no-progress
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DSRCEXE=target\release\stillvault.exe installer\stillvault.nsi
-        continue-on-error: true
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { throw "未找到 makensis：$makensis" }
+          & $makensis /DVERSION=$v /DSRCEXE=target\release\stillvault.exe /DOUTFILE=dist\StillVault-Setup-$v-x64.exe installer\stillvault.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis 失败，退出码 $LASTEXITCODE" }
+
+      - name: 校验发布产物齐全
+        shell: pwsh
+        # QA-1604：产物缺失即失败，避免“流水线绿但没有安装包”。
+        run: |
+          $v = $env:STILLVAULT_VERSION
+          $need = @(
+            "target/release/stillvault.exe",
+            "dist/StillVault-$v-x64-portable.zip",
+            "dist/StillVault-Setup-$v-x64.exe"
+          )
+          foreach ($f in $need) {
+            if (-not (Test-Path $f)) { throw "缺少发布产物：$f" }
+            $len = (Get-Item $f).Length
+            if ($len -le 0) { throw "发布产物为空文件：$f" }
+            Write-Host ("OK {0} ({1:N0} bytes)" -f $f, $len)
+          }
+          Get-FileHash $need -Algorithm SHA256 | Format-Table Hash, Path -AutoSize
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
@@ -69,4 +99,4 @@ jobs:
             target/release/stillvault.exe
             dist/*.zip
             dist/*.exe
-          if-no-files-found: warn
+          if-no-files-found: error

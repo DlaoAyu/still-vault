@@ -92,7 +92,9 @@ section{margin:0 0 46px;scroll-margin-top:70px}
 
 .main{display:flex;min-height:520px;align-items:stretch}
 .pane-left{flex:0 0 var(--left-w,216px);background:var(--surface-2);border-right:1px solid var(--border-1)}
-.pane-mid{flex:1 1 auto;min-width:0;background:#fff;padding:0 var(--pad-x)}
+.pane-mid{flex:1 1 auto;min-width:0;background:#fff;padding:0 var(--pad-x);position:relative}
+.vbar{position:absolute;top:4px;bottom:4px;right:3px;width:10px;border-radius:5px;background:#D9DEDC;display:none}
+.vbar i{position:absolute;left:0;right:0;top:0;height:38%;border-radius:5px;background:#BFC7C4}
 .pane-right{flex:0 0 var(--right-w,300px);background:#FCFDFC;border-left:1px solid var(--border-1)}
 
 .pane-hd{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:600;border-bottom:1px solid var(--border-1)}
@@ -303,6 +305,7 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
     <div class="grp">
       <span class="lbl">对比</span>
       <button class="btn" id="tog-all">全部折叠 / 展开</button>
+      <button class="btn" id="tog-bar">滚动条：无</button>
       <button class="btn ghost on" id="tog-ann">尺寸标注：开</button>
     </div>
     <div class="sep"></div>
@@ -367,6 +370,7 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
 
           <!-- 中栏 -->
           <div class="pane-mid">
+            <div class="vbar" id="vbar"><i></i></div>
             <div class="mid-hd">
               <div>
                 <div class="t">订单库 MySQL <span class="chip neutral"><svg width="12" height="12"><use href="#i-database"/></svg>数据库</span></div>
@@ -567,9 +571,9 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
 
     <div class="two" style="margin-top:18px">
       <div>
-        <p class="cap-sm">列宽速查（由同一公式实时计算）</p>
+        <p class="cap-sm">列宽速查（无滚动条 / 有滚动条，同一公式；更新 88 + 操作 136 恒定）</p>
         <table class="spec" id="specTable">
-          <thead><tr><th>窗口宽</th><th>卡片外宽</th><th>inner</th><th>账号列</th><th>地址列</th><th>文本预算</th><th>更新</th><th>操作</th></tr></thead>
+          <thead><tr><th>窗口宽</th><th>外宽<br>无/有</th><th>inner<br>无/有</th><th>账号列<br>无/有</th><th>地址列<br>无/有</th><th>文本上限<br>无/有</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -580,6 +584,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
           <li>复制按钮左缘 = <code>x_url + min(测量宽, 列宽−40) + 6</code>；右缘恒距列右 6 DIP，永不贴「更新」列。</li>
           <li>短地址（<code>10.0.0.8</code>）时按钮紧跟文字；长地址（32 字符）仍完整显示；空地址显示 <code>—</code> 且按钮 40% 禁用。</li>
           <li>断点：卡片外宽 &lt; 568（等价 inner &lt; 534）隐藏地址列 —— 960/1040/1060 隐藏，1080 起显示，显示档地址列最小 165 DIP。</li>
+          <li>垂直滚动条占 <b>13 DIP</b>（占位式）：开「滚动条：有」后 1280 变为 <b>186 / 275</b>（合计 685、文本 235），地址列仍 ≥165 —— 同一公式的结果，不是偏差（修订 02 Q-01）。</li>
+          <li>1120 有滚动条时外宽 559 &lt; 568 → 地址列隐藏；折叠/展开跨满屏导致滚动条增减 → 列宽 4–9 DIP 位移，两项均为<b>接受项</b>。</li>
         </ul>
       </div>
     </div>
@@ -983,12 +989,14 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
           <thead><tr><th>窗口宽</th><th>卡片外宽</th><th>账号列</th><th>地址列</th></tr></thead>
           <tbody>
             <tr><td>1119（窄栏）</td><td class="mono">615.0</td><td class="mono">158</td><td class="mono">199</td></tr>
-            <tr class="hl"><td>1120（标准栏）</td><td class="mono">572.0</td><td class="mono">146</td><td class="mono">168</td></tr>
+            <tr class="hl"><td>1120（标准栏 · 无滚动条）</td><td class="mono">572.0</td><td class="mono">146</td><td class="mono">168</td></tr>
+            <tr><td>1120（标准栏 · 有滚动条）</td><td class="mono">559.0</td><td class="mono">301</td><td class="mono">隐藏</td></tr>
           </tbody>
         </table>
         <ul class="notes">
           <li>窗口加宽 1 DIP，左右栏各加宽 20 / 24，卡片外宽 615 → 572，地址列 199 → 168（−31 DIP）。</li>
           <li>1120 档地址列 168 与 1.0.5 持平；显示档最小 165 出现在 inner = 534（约 1080 窗口），符合修订 01 的「显示即 ≥165」。</li>
+          <li>有滚动条时 559 &lt; 568 → 隐藏（账号列 301）；约 1120–1128 这一小段会随滚动条翻转显隐，<b>接受</b>（修订 02 Q-02）。</li>
         </ul>
       </div>
     </div>
@@ -1010,13 +1018,15 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
   "use strict";
   const root = document.documentElement;
 
-  // ---------- 列宽模型：与 PRD 修订 01（P-01）一致 ----------
+  // ---------- 列宽模型：与 PRD 修订 01（P-01）+ 修订 02（Q-01 滚动条 13 DIP）一致 ----------
   const PAD_X = 16, UPDATED = 88, ACTIONS = 136, FIXED = UPDATED + ACTIONS;
   const NEED_URL_OUTER = 568;                 // 卡片外宽 < 568 → 隐藏地址列（等价 inner < 534）
-  function metrics(W){
+  const SB = 13;                              // 占位式垂直滚动条扣减量（bar_width 10 + 圆角/间隙）
+  let curW = 1280, withBar = false;
+  function metrics(W, bar){
     const std = W >= 1120;
     const left = std ? 216 : 196, right = std ? 300 : 276;
-    const outer = W - left - right - PAD_X * 2;  // 卡片外宽（ui.available_width()）
+    const outer = W - left - right - PAD_X * 2 - (bar ? SB : 0); // 卡片外宽（ui.available_width()，已含滚动条扣减）
     const inner = outer - 34;                    // 四列可分配 = 外宽 − 描边 2 − 行内边距 32
     const hide = outer < NEED_URL_OUTER;
     const name = hide ? Math.max(inner - FIXED, 120)
@@ -1086,7 +1096,8 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
   };
 
   function applyWidth(W){
-    const v = metrics(W);
+    curW = W;
+    const v = metrics(W, withBar);
     root.style.setProperty('--c-name', v.name + 'px');
     root.style.setProperty('--c-url', v.url + 'px');
     fields.win.style.width = W + 'px';
@@ -1094,22 +1105,27 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
     fields.win.style.setProperty('--c-url', v.url + 'px');
     fields.win.style.setProperty('--left-w', v.left + 'px');
     fields.win.style.setProperty('--right-w', v.right + 'px');
+    // 滚动条：pane 右侧再让出 13 DIP，并画出占位式滚动条
+    const mid = fields.win.querySelector('.pane-mid');
+    if (mid) mid.style.paddingRight = withBar ? (PAD_X + SB) + 'px' : '';
+    const bar = document.getElementById('vbar');
+    if (bar) bar.style.display = withBar ? 'block' : 'none';
     // 隐藏地址列时同步折叠表头/行内的地址格
     fields.win.querySelectorAll('.c-url').forEach(c => c.style.display = v.hide ? 'none' : '');
     fields.win.querySelectorAll('.thead .h').forEach((h, i) => { if (i === 1) h.style.display = v.hide ? 'none' : ''; });
     fields.win.querySelectorAll('.annline .seg').forEach((s, i) => { if (i === 1) s.style.display = v.hide ? 'none' : ''; });
 
-    fields.outer.textContent = v.outer.toFixed(1);
-    fields.inner.textContent = v.inner.toFixed(1);
+    fields.outer.textContent = v.outer.toFixed(0);
+    fields.inner.textContent = v.inner.toFixed(0);
     fields.name.textContent = v.name.toFixed(0);
     fields.url.textContent = v.hide ? '隐藏' : v.url.toFixed(0);
     fields.tb.textContent = v.hide ? '—' : v.textBudget.toFixed(0);
-    fields.state.textContent = v.hide ? '窄栏：地址列隐藏' : '四列显示';
+    fields.state.textContent = (v.hide ? '地址列隐藏' : '四列显示') + (withBar ? ' · 有滚动条' : ' · 无滚动条');
     fields.state.style.color = v.hide ? '#8A5300' : 'var(--brand-600)';
     if (fields.aName) fields.aName.textContent = v.name.toFixed(0);
     if (fields.aUrl) fields.aUrl.textContent = v.hide ? '隐藏' : v.url.toFixed(0);
     if (fields.aTb) fields.aTb.textContent = v.hide ? '—' : v.textBudget.toFixed(0);
-    fields.note.textContent = W + '×800 · 100% 缩放 · 卡片外宽 ' + v.outer.toFixed(1) +
+    fields.note.textContent = W + '×800 · 100% 缩放 · ' + (withBar ? '有' : '无') + '滚动条 · 卡片外宽 ' + v.outer.toFixed(1) +
       ' / inner ' + v.inner.toFixed(1) +
       ' → 账号 ' + v.name.toFixed(0) + ' / 地址 ' + (v.hide ? '隐藏' : v.url.toFixed(0)) +
       ' / 更新 88 / 操作 136（合计 ' + (v.hide ? (v.name + FIXED).toFixed(0) : v.inner.toFixed(0)) + '）';
@@ -1124,6 +1140,14 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
       b.classList.add('on');
       applyWidth(parseFloat(b.dataset.w));
     });
+  });
+
+  const togBar = document.getElementById('tog-bar');
+  togBar.addEventListener('click', () => {
+    withBar = !withBar;
+    togBar.textContent = '滚动条：' + (withBar ? '有' : '无');
+    togBar.classList.toggle('on', withBar);
+    applyWidth(curW);
   });
 
   // ---------- 折叠 ----------
@@ -1153,19 +1177,18 @@ table.spec .mono{font-family:var(--font-mono);font-size:11px}
     togAnn.textContent = '尺寸标注：' + (off ? '关' : '开');
   });
 
-  // ---------- 速查表 ----------
+  // ---------- 速查表（无滚动条 / 有滚动条 两态） ----------
   const tb = document.querySelector('#specTable tbody');
   [960,1040,1060,1080,1100,1120,1200,1280,1440,1920].forEach(W => {
-    const v = metrics(W);
+    const a = metrics(W, false), b = metrics(W, true);
     const tr = document.createElement('tr');
     if (W === 1280) tr.className = 'hl';
     tr.innerHTML = '<td>' + W + (W === 1280 ? '（默认）' : '') + '</td>' +
-      '<td class="mono">' + v.outer.toFixed(0) + '</td>' +
-      '<td class="mono">' + v.inner.toFixed(0) + '</td>' +
-      '<td class="mono">' + v.name.toFixed(0) + '</td>' +
-      '<td class="mono">' + (v.hide ? '隐藏' : v.url.toFixed(0)) + '</td>' +
-      '<td class="mono">' + (v.hide ? '—' : v.textBudget.toFixed(0)) + '</td>' +
-      '<td class="mono">88</td><td class="mono">136</td>';
+      '<td class="mono">' + a.outer.toFixed(0) + ' / ' + b.outer.toFixed(0) + '</td>' +
+      '<td class="mono">' + a.inner.toFixed(0) + ' / ' + b.inner.toFixed(0) + '</td>' +
+      '<td class="mono">' + a.name.toFixed(0) + ' / ' + b.name.toFixed(0) + '</td>' +
+      '<td class="mono">' + (a.hide ? '隐藏' : a.url.toFixed(0)) + ' / ' + (b.hide ? '隐藏' : b.url.toFixed(0)) + '</td>' +
+      '<td class="mono">' + (a.hide ? '—' : a.textBudget.toFixed(0)) + ' / ' + (b.hide ? '—' : b.textBudget.toFixed(0)) + '</td>';
     tb.appendChild(tr);
   });
 

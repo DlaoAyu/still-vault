@@ -1474,6 +1474,82 @@ mod tests {
         }
     }
 
+    /// AC-R1-12（修订 02）：有垂直滚动条（1280 → 外宽 719、`inner` 685）→ 186 / 275，合计 685。
+    ///
+    /// 占位式滚动条（`bar_width 10` + 圆角与间隙）扣掉 13 DIP，`inner` 由 698 降为 685，
+    /// 同一公式等比缩减；地址列 275 ≥ 165，文本上限 235，32 字符样例仍完整显示。
+    #[test]
+    fn columns_1280_scrollbar() {
+        let cols = account_columns(685.0, false);
+        assert_eq!(cols.name, 186.0);
+        assert_eq!(cols.url, 275.0);
+        assert_eq!(cols.updated, 88.0);
+        assert_eq!(cols.actions, 136.0);
+        assert!((sum(cols) - 685.0).abs() < 0.01, "有滚动条时合计应为 685");
+        assert!(cols.url >= 165.0, "有滚动条时地址列仍 ≥165");
+        assert_eq!(url_text_max(cols.url), 235.0);
+        let sample = "db-prod-01.corp.internal:3306";
+        assert!(
+            sample.chars().count() as f32 * 6.6 < url_text_max(cols.url),
+            "有滚动条时 32 字符样例仍不省略"
+        );
+    }
+
+    /// AC-R1-03（再修订）：1120 两态——无滚动条 572 → 146/168；有滚动条 559 → 301/0。
+    ///
+    /// 559 < 568 走隐藏分支，账号列 = `525 − 224 = 301`。该「同窗口跨断点」为修订 02 Q-02
+    /// 明确**接受**的行为（不调阈值、不预留 13 DIP）。
+    #[test]
+    fn columns_1120_with_scrollbar() {
+        let nobar = cols_at(572.0);
+        assert_eq!(nobar.name, 146.0);
+        assert_eq!(nobar.url, 168.0);
+
+        let withbar = cols_at(559.0);
+        assert_eq!(withbar.url, 0.0, "有滚动条 559 < 568 → 隐藏地址列");
+        assert_eq!(withbar.name, 301.0);
+        assert!((sum(withbar) - 525.0).abs() < 0.01);
+
+        // 断点先命中，`inner = 525` 的显示分支不可达；此处显式锁定其值，防止断点被误改。
+        let forced = account_columns(525.0, false);
+        assert_eq!(forced.name, 143.0);
+        assert_eq!(forced.url, 158.0);
+    }
+
+    /// AC-R1-13（修订 02）：与滚动条状态无关的恒等式。
+    ///
+    /// 1. 同一 `inner` 必定得到同一组列宽——`account_columns` 是纯函数，不感知滚动条；
+    /// 2. 十档窗口 × 两态（无滚动条 / 有滚动条 −13）各自都满足
+    ///    `四列和 == inner`、`16 + 四列 + 16 + 描边 == 卡片外宽`、显示档地址列 ≥165。
+    #[test]
+    fn columns_state_invariant() {
+        let outers = [
+            456.0, 536.0, 556.0, 572.0, 576.0, 596.0, 652.0, 732.0, 892.0, 1372.0,
+        ];
+        for outer in outers {
+            for state_outer in [outer, outer - 13.0] {
+                let inner = inner_from_outer(state_outer);
+                let hide = hide_url_for_outer(state_outer);
+                let cols = account_columns(inner, hide);
+                assert!(
+                    (sum(cols) - inner).abs() < 0.01,
+                    "outer={state_outer} 四列合计应等于 inner={inner}"
+                );
+                assert!(
+                    (ROW_PAD_X + sum(cols) + ROW_PAD_X + 2.0 - state_outer).abs() < 0.01,
+                    "outer={state_outer} 行总宽应等于卡片外宽"
+                );
+                if hide {
+                    assert_eq!(cols.url, 0.0);
+                } else {
+                    assert!(cols.url >= 165.0, "outer={state_outer} 地址列不得低于 165");
+                }
+                // 状态无关：同一 inner 再一次求解必须完全相同。
+                assert_eq!(account_columns(inner, hide), cols);
+            }
+        }
+    }
+
     /// AC-R1-02：账号列取整（`round`），地址列必须是差值不取整（RK-02）。
     #[test]
     fn columns_round() {
